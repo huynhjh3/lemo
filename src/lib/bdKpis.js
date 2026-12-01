@@ -71,6 +71,42 @@ export function dayRows(kpi, day, bds) {
   });
 }
 
+// ---- Weekly view -------------------------------------------------------------------------------
+// A week runs Monday to Sunday. Its target is five days of the daily targets, so activity on a weekend
+// still counts toward the week even though a weekend day has no target of its own.
+export const WEEK_TARGETS = { newContacts: TARGETS.newContacts * 5, followUps: TARGETS.followUps * 5 };
+const keyOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+export const weekStart = (key) => { const d = new Date(`${key}T12:00:00`); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return keyOf(d); };
+// The seven day keys (Mon..Sun) of the week containing `key`.
+export const weekDays = (key) => {
+  const s = new Date(`${weekStart(key)}T12:00:00`);
+  return Array.from({ length: 7 }, (_, i) => { const d = new Date(s); d.setDate(s.getDate() + i); return keyOf(d); });
+};
+
+// One row per BD with the week's totals and whether each weekly target was met.
+export function weekRows(kpi, key, bds) {
+  const days = weekDays(key);
+  return bds.map((b) => {
+    let newContacts = 0, followUps = 0;
+    for (const d of days) { const r = kpi.days.get(d)?.get(b.id); if (r) { newContacts += r.newContacts; followUps += r.followUps; } }
+    const contactsMet = newContacts >= WEEK_TARGETS.newContacts;
+    const followUpsMet = followUps >= WEEK_TARGETS.followUps;
+    return { ...b, newContacts, followUps, contactsMet, followUpsMet, met: contactsMet && followUpsMet };
+  });
+}
+
+// The week's days with the chosen people's numbers added together (for the "By day" list).
+export function weekByDay(kpi, key, bds) {
+  return weekDays(key).map((day) => {
+    let newContacts = 0, followUps = 0;
+    for (const b of bds) { const r = kpi.days.get(day)?.get(b.id); if (r) { newContacts += r.newContacts; followUps += r.followUps; } }
+    return { day, newContacts, followUps };
+  });
+}
+
+// True once the week's last working day (Friday) has passed, so a missed target is final.
+export const weekEnded = (key, today) => weekDays(key)[4] < today;
+
 // Calendar colour for a day: "met" (everyone hit both), "missed" (no one did), "partial",
 // "none" (weekend, future, or before there was any data).
 export function dayStatus(kpi, day, bds, today) {
