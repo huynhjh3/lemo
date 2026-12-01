@@ -41,6 +41,15 @@ export async function updateCompany(id, fields) {
   return data;
 }
 
+// Confirms many "just assigned to you" companies at once (same change as the button on one
+// company's page: rep_confirmed false -> true). Chunked so the request stays a sensible size.
+export async function confirmAssignments(ids) {
+  for (let i = 0; i < ids.length; i += 100) {
+    const { error } = await supabase.from("companies").update({ rep_confirmed: true }).in("id", ids.slice(i, i + 100));
+    if (error) throw error;
+  }
+}
+
 export async function deleteCompany(id) {
   const { error } = await supabase.from("companies").delete().eq("id", id);
   if (error) throw error;

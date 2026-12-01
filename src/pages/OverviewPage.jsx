@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Flame, Activity, Sparkles, ListChecks, ClipboardList } from "lucide-react";
+import { Flame, Activity, Sparkles, ListChecks, ClipboardList, UserCheck } from "lucide-react";
 import { T, ACTIVITY_ICON } from "../theme.js";
 import { Card, CardTitle } from "../components/ui.jsx";
 import { fmtDate, TODAY, pipelineStory, highPriorityActions } from "../lib/helpers.js";
@@ -9,8 +9,10 @@ import ManagePreInstallChecklistsModal from "../components/ManagePreInstallCheck
 import DailyUpdateCard from "../components/DailyUpdateCard.jsx";
 
 export default function OverviewPage({
-  companies, tasks, notes, recentActivity, goToCompany, goToCompanyAndLogFollowUp, updateCompany, updateTask, firstName, profile,
+  companies, tasks, notes, recentActivity, goToCompany, goToCompanyAndLogFollowUp, updateCompany, confirmAssignments, updateTask, firstName, profile,
 }) {
+  const [confirming, setConfirming] = useState(false);
+  const [confirmError, setConfirmError] = useState(null);
   const [showFollowUpModal, setShowFollowUpModal] = useState(false);
   const [showChecklistModal, setShowChecklistModal] = useState(false);
   const story = pipelineStory(companies, profile);
@@ -21,6 +23,12 @@ export default function OverviewPage({
   // hook is a plain one-shot fetch with no realtime channel to double-join.
   const { approvals } = useMasterAdminApprovals();
   const priorities = highPriorityActions(tasks, companies, notes, profile, approvals);
+  // "Just assigned to you" rows (one per company): confirm them all in one click.
+  const assignmentIds = priorities.filter((p) => p.kind === "New Assignment" && p.companyId).map((p) => p.companyId);
+  const confirmAll = async () => {
+    setConfirming(true); setConfirmError(null);
+    try { await confirmAssignments(assignmentIds); } catch (e) { setConfirmError(e.message || "Couldn't confirm them. Try again."); } finally { setConfirming(false); }
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -39,6 +47,16 @@ export default function OverviewPage({
             icon={Flame}
             right={(
               <div className="flex items-center gap-3">
+                {assignmentIds.length >= 2 && confirmAssignments && (
+                  <button
+                    onClick={confirmAll} disabled={confirming}
+                    className="flex items-center gap-1 text-xs"
+                    style={{ color: T.amber, opacity: confirming ? 0.6 : 1 }}
+                    title="Confirm every company that was just assigned to you"
+                  >
+                    <UserCheck size={12} /> {confirming ? "Confirming…" : `Confirm all ${assignmentIds.length} assignments`}
+                  </button>
+                )}
                 <button
                   onClick={() => setShowChecklistModal(true)}
                   className="flex items-center gap-1 text-xs"
@@ -61,6 +79,7 @@ export default function OverviewPage({
             High Priority Actions
           </CardTitle>
 
+          {confirmError && <p className="text-xs mb-2" style={{ color: T.red }}>{confirmError}</p>}
           {story && (
             <div
               className="flex items-start gap-2 text-xs mb-3 pb-3"

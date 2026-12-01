@@ -128,6 +128,7 @@ export function useCrmData() {
     createCompany: withRefresh(companiesApi.createCompany),
     updateCompany: withRefresh(companiesApi.updateCompany),
     deleteCompany: withRefresh(companiesApi.deleteCompany),
+    confirmAssignments: withRefresh(companiesApi.confirmAssignments),
     createContact: withRefresh(companiesApi.createContact),
     updateContact: withRefresh(companiesApi.updateContact),
     deleteContact: withRefresh(companiesApi.deleteContact),
