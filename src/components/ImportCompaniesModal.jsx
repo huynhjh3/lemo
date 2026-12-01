@@ -4,7 +4,7 @@ import { T } from "../theme.js";
 import Modal from "./Modal.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 import { insertCompaniesBulk, insertContactsBulk } from "../lib/api/companies.js";
-import { readTable, analyze, companyFields, contactFields, nameKey, REQUIRED, MAX_ROWS, TEMPLATE_CSV } from "../lib/importCompanies.js";
+import { readTable, analyze, companyFields, contactFields, nameKey, MAX_ROWS, OPTIONAL_LABELS, TEMPLATE_CSV } from "../lib/importCompanies.js";
 
 const CHUNK = 100;
 const btn = "text-sm font-medium rounded-lg py-2.5";
@@ -17,8 +17,8 @@ function downloadTemplate() {
   URL.revokeObjectURL(url);
 }
 
-// Bulk-add companies from a spreadsheet. Needs the columns Company name, Email, Region and
-// Industry; each row becomes a Lead (and a primary contact when it has an email), exactly as
+// Bulk-add companies from a spreadsheet. Needs a Company name column; Email, Region and
+// Industry are optional; each row becomes a Lead (and a primary contact when it has an email), exactly as
 // if it had been added with New Company.
 export default function ImportCompaniesModal({ companies, onClose, onDone }) {
   const { profile } = useAuth();
@@ -92,7 +92,7 @@ export default function ImportCompaniesModal({ companies, onClose, onDone }) {
       ) : (
         <div className="flex flex-col gap-3">
           <p className="text-xs" style={{ color: T.textDim, lineHeight: 1.5 }}>
-            Upload a .csv or .xlsx with these columns: <b>{REQUIRED.map((r) => r.label).join(", ")}</b>. Each row becomes a Lead; an email saves as the contact, so replies file themselves. Up to {MAX_ROWS} rows at a time.
+            Upload a .csv or .xlsx with a <b>Company name</b> column. Optional: {OPTIONAL_LABELS.join(", ")} (other columns are ignored). Each row becomes a Lead; an email saves as the contact, so replies file themselves. Up to {MAX_ROWS} rows at a time.
           </p>
           <div className="flex items-center gap-2 flex-wrap">
             <input ref={inputRef} type="file" accept=".csv,.xlsx,.txt" className="hidden" onChange={(e) => { choose(e.target.files?.[0]); e.target.value = ""; }} />
@@ -108,7 +108,7 @@ export default function ImportCompaniesModal({ companies, onClose, onDone }) {
           {check && check.missing.length > 0 && (
             <div className="rounded-lg p-3 text-xs flex flex-col gap-1" style={{ background: T.surface2, border: `1px solid ${T.red}66`, color: T.textDim }}>
               <span style={{ color: T.red }}>Missing column{check.missing.length > 1 ? "s" : ""}: {check.missing.join(", ")}</span>
-              <span>Found: {parsed.headers.filter(Boolean).join(", ") || "no headers"}. Add the missing column(s) in the first row and upload again.</span>
+              <span>Found: {parsed.headers.filter(Boolean).join(", ") || "no headers"}. Add it in the first row and upload again.</span>
             </div>
           )}
 

@@ -1,9 +1,9 @@
 // Mass company import: read a CSV or XLSX, check its headers, and sort every row into
 // "ready to import" or "skipped, and why", before anything is written.
 //
-// Required columns (names are matched loosely, so "Company", "E-mail" or "Segment" work too):
-//   Company name · Email · Region · Industry
-// A row only needs a company name; a blank email just means no contact is saved, and
+// Columns (names are matched loosely, so "Company", "E-mail" or "Segment" work too):
+//   Company name (required) · Email · Region · Industry (all optional; the column can be missing)
+// A row only needs a company name; a blank or missing email just means no contact is saved, and
 // a blank or unrecognised industry is left blank to pick later.
 import Papa from "papaparse";
 import JSZip from "jszip";
@@ -11,11 +11,12 @@ import { INDUSTRY_OPTIONS } from "../theme.js";
 
 export const MAX_ROWS = 500;
 export const REQUIRED = [
-  { key: "name", label: "Company name", aliases: ["company name", "company", "name", "business name", "business", "account", "account name", "organization", "organisation"] },
+  { key: "name", label: "Company name", required: true, aliases: ["company name", "company", "name", "business name", "business", "account", "account name", "organization", "organisation"] },
   { key: "email", label: "Email", aliases: ["email", "e mail", "email address", "contact email", "contact e mail", "primary email"] },
   { key: "region", label: "Region", aliases: ["region", "area", "territory", "market"] },
   { key: "industry", label: "Industry", aliases: ["industry", "segment", "category", "vertical"] },
 ];
+export const OPTIONAL_LABELS = REQUIRED.filter((r) => !r.required).map((r) => r.label);
 export const TEMPLATE_CSV = `${REQUIRED.map((r) => r.label).join(",")}\r\n`;
 
 const EMAIL_OK = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -108,20 +109,23 @@ export async function readTable(file) {
 
 // ---- Checking it --------------------------------------------------------------
 
-// Which column is which. `missing` lists required headers that aren't there.
+// Which column is which. `missing` lists required headers (only Company name) that aren't there.
 export function mapHeaders(headers) {
   const cols = {};
   headers.forEach((h, i) => {
     const n = norm(h);
     for (const r of REQUIRED) if (!(r.key in cols) && r.aliases.includes(n)) cols[r.key] = i;
   });
-  return { cols, missing: REQUIRED.filter((r) => !(r.key in cols)).map((r) => r.label) };
+  return { cols, missing: REQUIRED.filter((r) => r.required && !(r.key in cols)).map((r) => r.label) };
 }
 
 const matchIndustry = (raw) => {
   const n = norm(raw);
   if (!n) return { value: null };
-  const hit = INDUSTRY_OPTIONS.find((o) => norm(o) === n);
+  // Exact match first, then any part of a combined label ("Gaming / Entertainment" -> Entertainment).
+  const hit = INDUSTRY_OPTIONS.find((o) => norm(o) === n)
+    || String(raw).split(/[\/,|;]+/).map(norm).filter(Boolean)
+      .map((part) => INDUSTRY_OPTIONS.find((o) => norm(o) === part)).find(Boolean);
   return hit ? { value: hit } : { value: null, unknown: String(raw).trim() };
 };
 
@@ -148,7 +152,7 @@ export function analyze(headers, rows, ctx) {
 
   rows.forEach((row, i) => {
     const line = i + 2; // spreadsheet line number, header is line 1
-    const get = (k) => String(row[cols[k]] ?? "").trim();
+    const get = (k) => (k in cols ? String(row[cols[k]] ?? "").trim() : "");
     const name = get("name");
     const email = get("email").toLowerCase();
     let region = get("region");
