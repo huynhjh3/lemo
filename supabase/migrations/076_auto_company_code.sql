@@ -1,14 +1,15 @@
 -- 076: companies get a code automatically when they're created, so nobody has to assign one.
 --
--- Rule: the first letter of each word in the name, uppercased, then a running number for that
--- set of initials, zero-padded so the code is at least 5 characters (and the number at least
--- 2 digits):
+-- Rule: a code is at most 5 characters and always ends in a number. It is the first letter of each
+-- word in the name, uppercased (at most the first 3 words), then a running number for that set of
+-- initials, zero-padded to fill the 5 characters:
 --   South Coast Plaza  -> SCP01   (a second SCP company -> SCP02)
 --   South Park         -> SP001   (South Place -> SP002)
 --   Toyota             -> T0001
---   The Shops at Montebello -> TSAM01
+--   The Shops at Montebello -> TSA01   (only the first 3 words count)
 -- Words are runs of letters/digits (an apostrophe stays inside a word, so "A'S" is one word);
--- "&", "-" and other symbols are skipped.
+-- "&", "-" and other symbols are skipped. If a prefix runs out of numbers (SCP99 is the last
+-- 3-letter one), the next company uses one letter fewer (SC001), and so on down to one letter.
 --
 -- Only fills a BLANK code at insert time. A code typed by an Owner is left alone, and editing a
 -- company later never changes its code. Codes are unique (migration 002) and the revenue CSV
@@ -27,9 +28,10 @@ language plpgsql security definer set search_path = public, pg_temp
 as $$
 declare
   initials text;
+  n int;
+  prefix text;
   digits int;
   hi bigint;
-  nxt text;
 begin
   select coalesce(string_agg(upper(left(m[1], 1)), ''), '')
     into initials
@@ -40,20 +42,25 @@ begin
     return null;
   end if;
 
-  -- Two companies created at the same moment with the same initials must not draw the same number.
-  perform pg_advisory_xact_lock(hashtext('company_code:' || initials));
+  -- Up to 3 initials (a 5-character code needs at least 2 digits); fewer letters if the number runs out.
+  for n in reverse least(3, char_length(initials))..1 loop
+    prefix := left(initials, n);
+    digits := 5 - n;
 
-  select coalesce(max(substring(code from char_length(initials) + 1)::bigint), 0)
-    into hi
-  from companies
-  where code ~* ('^' || initials || '[0-9]{1,9}$');
+    -- Two companies created at the same moment with the same initials must not draw the same number.
+    perform pg_advisory_xact_lock(hashtext('company_code:' || prefix));
 
-  digits := greatest(2, 5 - char_length(initials));
-  nxt := (hi + 1)::text;
-  if char_length(nxt) < digits then
-    nxt := lpad(nxt, digits, '0');
-  end if;
-  return initials || nxt;
+    select coalesce(max(substring(code from n + 1)::bigint), 0)
+      into hi
+    from companies
+    where code ~* ('^' || prefix || '[0-9]{1,9}$');
+
+    if hi + 1 <= power(10, digits)::bigint - 1 then
+      return prefix || lpad((hi + 1)::text, digits, '0');
+    end if;
+  end loop;
+
+  return null;  -- every prefix is full; the Owner assigns one by hand
 end;
 $$;
 
