@@ -123,6 +123,7 @@ export function transformCompany(row) {
     declineNote: row.decline_note,
     declinedAt: row.declined_at,
     createdDate: row.created_date,
+    createdAt: row.created_at, // full timestamp; the BD KPIs count the day a company was added
     // A full timestamp (from communications_log.occurred_at), not a bare
     // date like the old column — format with fmtDateTime, not fmtDate.
     lastContact: communicationsLog[0]?.occurredAt || null,

@@ -160,7 +160,7 @@ export default function BdKpis({ companies, profiles = [] }) {
               </div>
             ))}
             <p className="text-[10px] mt-2" style={{ color: T.textFaint, lineHeight: 1.5 }}>
-              New contacts = contacts added that day. Follow-ups = companies you reached out to again that day (already contacted on an earlier day, and before Negotiation or in Stay in Contact); one per company per day. Replies and business-card photos don't count.
+              New contacts = prospects added that day (a contact, or a company added without one), credited to the assigned person. Follow-ups = companies you reached out to again that day (already contacted on an earlier day, and before Negotiation or in Stay in Contact); one per company per day. Replies and business-card photos don't count.
             </p>
           </div>
         </div>

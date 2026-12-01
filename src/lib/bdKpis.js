@@ -1,5 +1,6 @@
 // Daily BD KPIs for the Pipeline tab.
-//   New contacts: contacts added that day, credited to the company's rep. Target 15 a day.
+//   New contacts: contacts added that day, plus companies added that day (a company added with no
+//                 contact yet still counts once), credited to the company's rep. Target 15 a day.
 //   Follow-ups:   companies that got outreach logged that day, having been contacted on an earlier
 //                 day, and that were still before Negotiation (or in Stay in Contact) when it was
 //                 logged. A company counts once per day. Target 10 a day.
@@ -21,18 +22,24 @@ export const isWeekday = (key) => { const w = new Date(`${key}T12:00:00`).getDay
 export function buildKpiDays(companies, repIds) {
   const days = new Map();
   let firstDay = null;
-  const bump = (day, repId, field) => {
+  const bump = (day, repId, field, n = 1) => {
     let reps = days.get(day);
     if (!reps) days.set(day, (reps = new Map()));
     let row = reps.get(repId);
     if (!row) reps.set(repId, (row = { newContacts: 0, followUps: 0 }));
-    row[field]++;
+    row[field] += n;
     if (!firstDay || day < firstDay) firstDay = day;
   };
 
   for (const c of companies) {
     if (!c.repId || !repIds.has(c.repId)) continue;
-    for (const p of c.contacts || []) if (p.createdAt) bump(dayKey(p.createdAt), c.repId, "newContacts");
+    // New contacts: every contact added that day, and a company added that day counts as at least
+    // one even if no contact was saved with it (a bulk import of names only still counts). A company
+    // added together with a contact is one, not two.
+    const added = new Map();
+    for (const p of c.contacts || []) if (p.createdAt) { const d = dayKey(p.createdAt); added.set(d, (added.get(d) || 0) + 1); }
+    if (c.createdAt) { const d = dayKey(c.createdAt); if (!added.has(d)) added.set(d, 1); }
+    for (const [d, n] of added) bump(d, c.repId, "newContacts", n);
 
     const log = [...(c.communicationsLog || [])].sort((a, b) => new Date(a.occurredAt) - new Date(b.occurredAt));
     if (!log.length) continue;
