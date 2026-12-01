@@ -20,13 +20,18 @@ function downloadTemplate() {
 // Bulk-add companies from a spreadsheet. Needs a Company name column; Email, Region and
 // Industry are optional; each row becomes a Lead (and a primary contact when it has an email), exactly as
 // if it had been added with New Company.
-export default function ImportCompaniesModal({ companies, profiles = [], onClose, onDone }) {
+export default function ImportCompaniesModal({ companies, profiles = [], regionColors = {}, onClose, onDone }) {
   const { profile } = useAuth();
   // Owners and Strategic Partners can hand the whole import to one person; a Consultant's imports
   // are always their own (the database assigns them).
   const canAssign = profile?.role === "owner" || profile?.role === "geo_partner";
   const people = profiles.filter((p) => p.role !== "partner").sort((a, b) => (a.name || "").localeCompare(b.name || ""));
   const [repId, setRepId] = useState("");
+  // Owners can also give every row that has no region of its own a region (Strategic Partners are
+  // fixed to theirs, and a Consultant's region is set by an Owner afterwards).
+  const canPickRegion = profile?.role === "owner";
+  const regions = [...new Set([...Object.keys(regionColors), ...companies.map((c) => c.region).filter(Boolean)])].sort((a, b) => a.localeCompare(b));
+  const [regionPick, setRegionPick] = useState("");
   const inputRef = useRef(null);
   const [fileName, setFileName] = useState("");
   const [parsed, setParsed] = useState(null); // { headers, rows }
@@ -56,7 +61,11 @@ export default function ImportCompaniesModal({ companies, profiles = [], onClose
       for (let i = 0; i < rows.length; i += CHUNK) {
         const chunk = rows.slice(i, i + CHUNK);
         setProgress(`Adding ${Math.min(i + CHUNK, rows.length)} of ${rows.length}…`);
-        const created = await insertCompaniesBulk(chunk.map((r) => (repId ? { ...companyFields(r), rep_id: repId } : companyFields(r))));
+        const created = await insertCompaniesBulk(chunk.map((r) => ({
+          ...companyFields(r),
+          ...(repId ? { rep_id: repId } : {}),
+          ...(canPickRegion && regionPick && !r.region ? { region: regionPick } : {}),
+        })));
         companiesAdded += created.length;
         const byKey = new Map(created.map((c) => [nameKey(c.name), c.id]));
         const contacts = chunk.filter((r) => r.email && byKey.has(nameKey(r.name))).map((r) => ({ company_id: byKey.get(nameKey(r.name)), ...contactFields(r) }));
@@ -99,6 +108,15 @@ export default function ImportCompaniesModal({ companies, profiles = [], onClose
           <p className="text-xs" style={{ color: T.textDim, lineHeight: 1.5 }}>
             Upload a .csv or .xlsx with a <b>Company name</b> column. Optional: {OPTIONAL_LABELS.join(", ")} (other columns are ignored). Each row becomes a Lead; an email saves as the contact, so replies file themselves. Up to {MAX_ROWS} rows at a time.
           </p>
+          {canPickRegion && regions.length > 0 && (
+            <label className="flex flex-col gap-1 text-xs" style={{ color: T.textDim }}>
+              Region for rows that don't have one
+              <select value={regionPick} onChange={(e) => setRegionPick(e.target.value)} disabled={busy} className="text-sm rounded-lg px-3 py-2 outline-none" style={{ background: T.surface2, border: `1px solid ${T.border}`, color: T.text, fontFamily: T.fontBody }}>
+                <option value="">Leave blank</option>
+                {regions.map((r) => <option key={r} value={r}>{r}</option>)}
+              </select>
+            </label>
+          )}
           {canAssign && people.length > 0 && (
             <label className="flex flex-col gap-1 text-xs" style={{ color: T.textDim }}>
               Assign these companies to
