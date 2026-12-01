@@ -47,7 +47,7 @@ export default function PipelinePage({ companies, profiles = [], regionColors, g
     <div>
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <h1 style={{ fontFamily: T.fontDisplay, fontSize: 22, fontWeight: 600, color: T.text }}>Pipeline</h1>
-        <div className="flex-1 flex justify-center" style={{ minWidth: 280 }}>
+        <div className="flex-1 flex justify-end" style={{ minWidth: 280 }}>
           <BdKpis companies={companies} profiles={profiles} />
         </div>
         <div
