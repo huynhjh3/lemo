@@ -263,7 +263,7 @@ function Crm({ appSettings }) {
       </div>
 
       {showImport && (
-        <ImportCompaniesModal companies={data.companies} onClose={() => setShowImport(false)} onDone={data.refresh} />
+        <ImportCompaniesModal companies={data.companies} profiles={data.profiles} onClose={() => setShowImport(false)} onDone={data.refresh} />
       )}
 
       {showNewCompanyModal && (

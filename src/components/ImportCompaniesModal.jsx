@@ -20,8 +20,13 @@ function downloadTemplate() {
 // Bulk-add companies from a spreadsheet. Needs a Company name column; Email, Region and
 // Industry are optional; each row becomes a Lead (and a primary contact when it has an email), exactly as
 // if it had been added with New Company.
-export default function ImportCompaniesModal({ companies, onClose, onDone }) {
+export default function ImportCompaniesModal({ companies, profiles = [], onClose, onDone }) {
   const { profile } = useAuth();
+  // Owners and Strategic Partners can hand the whole import to one person; a Consultant's imports
+  // are always their own (the database assigns them).
+  const canAssign = profile?.role === "owner" || profile?.role === "geo_partner";
+  const people = profiles.filter((p) => p.role !== "partner").sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+  const [repId, setRepId] = useState("");
   const inputRef = useRef(null);
   const [fileName, setFileName] = useState("");
   const [parsed, setParsed] = useState(null); // { headers, rows }
@@ -51,7 +56,7 @@ export default function ImportCompaniesModal({ companies, onClose, onDone }) {
       for (let i = 0; i < rows.length; i += CHUNK) {
         const chunk = rows.slice(i, i + CHUNK);
         setProgress(`Adding ${Math.min(i + CHUNK, rows.length)} of ${rows.length}…`);
-        const created = await insertCompaniesBulk(chunk.map(companyFields));
+        const created = await insertCompaniesBulk(chunk.map((r) => (repId ? { ...companyFields(r), rep_id: repId } : companyFields(r))));
         companiesAdded += created.length;
         const byKey = new Map(created.map((c) => [nameKey(c.name), c.id]));
         const contacts = chunk.filter((r) => r.email && byKey.has(nameKey(r.name))).map((r) => ({ company_id: byKey.get(nameKey(r.name)), ...contactFields(r) }));
@@ -73,7 +78,7 @@ export default function ImportCompaniesModal({ companies, onClose, onDone }) {
     <Modal title="Import companies" onClose={onClose}>
       {result ? (
         <div className="flex flex-col gap-3 text-sm" style={{ color: T.text }}>
-          <p>Added <b>{result.companiesAdded}</b> {result.companiesAdded === 1 ? "company" : "companies"} as Leads, with {result.contactsAdded} contact {result.contactsAdded === 1 ? "email" : "emails"}.</p>
+          <p>Added <b>{result.companiesAdded}</b> {result.companiesAdded === 1 ? "company" : "companies"} as Leads{repId ? `, assigned to ${people.find((p) => p.id === repId)?.name || "them"}` : ""}, with {result.contactsAdded} contact {result.contactsAdded === 1 ? "email" : "emails"}.</p>
           {result.contactProblem && <p className="text-xs" style={{ color: T.red }}>Some contacts weren't saved: {result.contactProblem}</p>}
           {result.skipped.length > 0 && (
             <div className="text-xs">
@@ -94,6 +99,16 @@ export default function ImportCompaniesModal({ companies, onClose, onDone }) {
           <p className="text-xs" style={{ color: T.textDim, lineHeight: 1.5 }}>
             Upload a .csv or .xlsx with a <b>Company name</b> column. Optional: {OPTIONAL_LABELS.join(", ")} (other columns are ignored). Each row becomes a Lead; an email saves as the contact, so replies file themselves. Up to {MAX_ROWS} rows at a time.
           </p>
+          {canAssign && people.length > 0 && (
+            <label className="flex flex-col gap-1 text-xs" style={{ color: T.textDim }}>
+              Assign these companies to
+              <select value={repId} onChange={(e) => setRepId(e.target.value)} disabled={busy} className="text-sm rounded-lg px-3 py-2 outline-none" style={{ background: T.surface2, border: `1px solid ${T.border}`, color: T.text, fontFamily: T.fontBody }}>
+                <option value="">Nobody yet</option>
+                {people.map((p) => <option key={p.id} value={p.id}>{p.name}{p.id === profile?.id ? " (you)" : ""}</option>)}
+              </select>
+              {repId && repId !== profile?.id && <span className="text-[11px]" style={{ color: T.textFaint }}>They'll get a "confirm assignment" alert on their Overview for each company.</span>}
+            </label>
+          )}
           <div className="flex items-center gap-2 flex-wrap">
             <input ref={inputRef} type="file" accept=".csv,.xlsx,.txt" className="hidden" onChange={(e) => { choose(e.target.files?.[0]); e.target.value = ""; }} />
             <button onClick={() => inputRef.current?.click()} disabled={busy} className="flex items-center gap-1.5 text-sm rounded-lg px-3 py-2" style={{ background: T.surface2, border: `1px solid ${T.border}`, color: T.text }}>
