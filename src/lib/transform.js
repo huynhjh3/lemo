@@ -91,6 +91,8 @@ export function transformCompany(row) {
       createdByName: c.createdByProfile?.name || "—",
       // No profile and an Email entry = logged by the CRM mailbox reader (mail-intake).
       viaEmail: !c.createdByProfile && c.type === "email",
+      // The company's stage when this was logged (migration 075); the BD KPIs read it.
+      stageAtLog: c.stage_at_log || null,
     }))
     .sort((a, b) => new Date(b.occurredAt) - new Date(a.occurredAt));
 
@@ -128,7 +130,7 @@ export function transformCompany(row) {
     closedDate: row.closed_date,
     interest: row.interest,
     contacts: (row.contacts || []).map((c) => ({
-      id: c.id, name: c.name, role: c.role, email: c.email, phone: c.phone, primary: c.is_primary,
+      id: c.id, name: c.name, role: c.role, email: c.email, phone: c.phone, primary: c.is_primary, createdAt: c.created_at,
     })),
     outlets: (row.outlets || []).map((o) => ({
       id: o.id,

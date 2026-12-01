@@ -206,7 +206,7 @@ function Crm({ appSettings }) {
               )}
               {page === "pipeline" && (
                 <PipelinePage
-                  companies={data.companies} regionColors={data.regionColors}
+                  companies={data.companies} profiles={data.profiles} regionColors={data.regionColors}
                   goToCompany={goToCompany} updateCompany={data.updateCompany}
                 />
               )}

@@ -5,10 +5,11 @@ import { fmtMoney, fmtDealValue, dealValueUsd, daysBetween, TODAY, pipelineChair
 import { useAuth } from "../context/AuthContext.jsx";
 import { Armchair } from "lucide-react";
 import ConversionCard, { ProjectionCard } from "../components/PipelineInsights.jsx";
+import BdKpis from "../components/BdKpis.jsx";
 import { DeclineReasonPicker, WhyWeLoseCard } from "../components/DeclineReason.jsx";
 import { reasonLabel } from "../lib/declineReasons.js";
 
-export default function PipelinePage({ companies, regionColors, goToCompany, updateCompany }) {
+export default function PipelinePage({ companies, profiles = [], regionColors, goToCompany, updateCompany }) {
   const { profile } = useAuth();
   const isOwner = profile?.role === "owner";
   const isGeoPartner = profile?.role === "geo_partner";
@@ -46,6 +47,9 @@ export default function PipelinePage({ companies, regionColors, goToCompany, upd
     <div>
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <h1 style={{ fontFamily: T.fontDisplay, fontSize: 22, fontWeight: 600, color: T.text }}>Pipeline</h1>
+        <div className="flex-1 flex justify-center" style={{ minWidth: 280 }}>
+          <BdKpis companies={companies} profiles={profiles} />
+        </div>
         <div
           className="flex flex-col items-end text-sm px-3 py-1.5 rounded-lg"
           style={{ background: T.surface, border: `1px solid ${T.border}`, color: T.text }}
