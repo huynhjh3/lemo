@@ -2,7 +2,9 @@
 // "ready to import" or "skipped, and why", before anything is written.
 //
 // Columns (names are matched loosely, so "Company", "E-mail" or "Segment" work too):
-//   Company name (required) · Email · Phone · Region · Industry (all optional; the column can be missing)
+//   Company name (required) · Contact name · Email · Phone · Region · Industry (all optional)
+// A "Contact name" (or First name + Last name) ties the email and phone on that row to that person.
+// A company can have several rows, one per person; they all land on the same company.
 // A row only needs a company name. An email and/or phone number(s) become contacts; with neither,
 // no contact is saved. Several phone columns ("Phone", "Phone 2", "Mobile"...) each add a number.
 // A blank or unrecognised industry is left blank to pick later.
@@ -14,12 +16,15 @@ export const MAX_ROWS = 500;
 export const REQUIRED = [
   { key: "name", label: "Company name", required: true, aliases: ["company name", "company", "name", "business name", "business", "account", "account name", "organization", "organisation"] },
   { key: "email", label: "Email", aliases: ["email", "e mail", "email address", "contact email", "contact e mail", "primary email"] },
+  { key: "contact", label: "Contact name", aliases: ["contact name", "contact", "contact person", "person", "full name", "contact full name", "decision maker", "point of contact", "poc"] },
+  { key: "first", label: "First name", hidden: true, aliases: ["first name", "first", "contact first name", "given name"] },
+  { key: "last", label: "Last name", hidden: true, aliases: ["last name", "last", "surname", "family name", "contact last name"] },
   { key: "phone", label: "Phone", aliases: ["phone", "phone number", "telephone", "telephone number", "tel", "mobile", "mobile number", "cell", "cell phone", "cell number", "number", "contact phone", "contact number", "direct", "direct line", "office phone", "work phone", "main phone"] },
   { key: "region", label: "Region", aliases: ["region", "area", "territory", "market"] },
   { key: "industry", label: "Industry", aliases: ["industry", "segment", "category", "vertical"] },
 ];
-export const OPTIONAL_LABELS = REQUIRED.filter((r) => !r.required).map((r) => r.label);
-export const TEMPLATE_CSV = `${REQUIRED.map((r) => r.label).join(",")}\r\n`;
+export const OPTIONAL_LABELS = REQUIRED.filter((r) => !r.required && !r.hidden).map((r) => r.label);
+export const TEMPLATE_CSV = `${REQUIRED.filter((r) => !r.hidden).map((r) => r.label).join(",")}\r\n`;
 
 const EMAIL_OK = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const norm = (s) => String(s ?? "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
@@ -142,14 +147,16 @@ const matchIndustry = (raw) => {
   return hit ? { value: hit } : { value: null, unknown: String(raw).trim() };
 };
 
-// Sorts rows into ready / skipped. `ctx` = { role, region, companies } from the signed-in user.
+// Sorts rows into ready / updates / skipped. `ctx` = { role, region, companies } from the signed-in user.
 //   Owner: any region. Strategic Partner: their own region only (blank = theirs).
 //   Consultant: the region column is ignored (an Owner assigns regions).
+//   ready   = companies not in the CRM yet (with the `people` found on their rows)
+//   updates = companies already in the CRM that get new contacts (`contacts`) and/or a phone/email
+//             filled in on a contact that has the same name (`fills`)
 export function analyze(headers, rows, ctx) {
   const { cols, missing } = mapHeaders(headers);
   if (missing.length) return { missing, ready: [], updates: [], skipped: [], notes: { noContact: 0, unknownIndustry: new Map(), regionIgnored: false } };
 
-  const existingNames = new Map(ctx.companies.map((c) => [nameKey(c.name), c.name]));
   const existingByKey = new Map(ctx.companies.map((c) => [nameKey(c.name), c]));
   const last10 = (v) => String(v ?? "").replace(/\D/g, "").slice(-10);
   const existingEmails = new Map();
@@ -160,9 +167,10 @@ export function analyze(headers, rows, ctx) {
   const myRegion = (ctx.region || "").trim().toLowerCase();
 
   const ready = [];
-  const updates = []; // companies already in the CRM that get new contacts from this file
+  const updates = [];
   const skipped = [];
-  const seenNames = new Set();
+  const readyByKey = new Map();
+  const updateByKey = new Map();
   const seenEmails = new Set();
   const notes = { noContact: 0, unknownIndustry: new Map(), regionIgnored: false };
 
@@ -171,32 +179,62 @@ export function analyze(headers, rows, ctx) {
     const get = (k) => (k in cols && k !== "phones" ? String(row[cols[k]] ?? "").trim() : "");
     const name = get("name");
     const email = get("email").toLowerCase();
-    const phones = [...new Set(cols.phones.map((i) => cleanPhone(row[i])).filter(Boolean))];
+    const phones = [...new Set(cols.phones.map((c) => cleanPhone(row[c])).filter(Boolean))];
+    const contactName = get("contact") || [get("first"), get("last")].filter(Boolean).join(" ");
+    const person = { contactName, email, phones };
+    const hasPerson = !!(contactName || email || phones.length);
     let region = get("region");
     const skip = (reason) => skipped.push({ line, name: name || "(no name)", reason });
 
     if (!name) return skip("No company name");
     const key = nameKey(name);
     if (!key) return skip("Company name has no letters or digits");
-    if (existingNames.has(key)) {
-      // Already in the CRM: add any email / phone numbers it doesn't have yet instead of skipping it.
-      const co = existingByKey.get(key);
-      const have = new Set((co.contacts || []).map((p) => last10(p.phone)).filter(Boolean));
-      const newPhones = phones.filter((ph) => !have.has(last10(ph)));
-      const newEmail = email && EMAIL_OK.test(email) && !existingEmails.has(email) && !seenEmails.has(email) ? email : "";
-      if (!newEmail && !newPhones.length) return skip(`Already in the CRM as ${existingNames.get(key)}, nothing new to add`);
-      if (seenNames.has(key)) return skip("Appears earlier in this file");
-      const hasContacts = (co.contacts || []).length > 0;
-      const rows = contactRows({ email: newEmail, phones: newPhones }).map((c, i) => (hasContacts ? { ...c, is_primary: false } : c));
-      seenNames.add(key);
-      if (newEmail) seenEmails.add(newEmail);
-      updates.push({ line, name: co.name, companyId: co.id, contacts: rows });
+    if (email && !EMAIL_OK.test(email)) return skip(`Email doesn't look right (${get("email")})`);
+
+    // ---- Already in the CRM: fill in / add contacts instead of skipping ----
+    const co = existingByKey.get(key);
+    if (co) {
+      let up = updateByKey.get(key);
+      const fresh = !up;
+      if (fresh) up = { line, name: co.name, companyId: co.id, contacts: [], fills: [], have: new Set((co.contacts || []).map((p) => last10(p.phone)).filter(Boolean)), known: (co.contacts || []).map((p) => ({ id: p.id, key: norm(p.name), email: p.email, phone: p.phone })), queuedNames: new Set() };
+      const emailNew = email && !existingEmails.has(email) && !seenEmails.has(email);
+      const phonesNew = phones.filter((ph) => !up.have.has(last10(ph)));
+      const match = contactName ? up.known.find((k) => k.key === norm(contactName)) : null;
+      let did = false;
+      if (match) {
+        const fields = {};
+        let extra = phonesNew;
+        if (emailNew && !match.email) { fields.email = email; seenEmails.add(email); }
+        if (phonesNew.length && !match.phone) { fields.phone = phonesNew[0]; extra = phonesNew.slice(1); match.phone = phonesNew[0]; up.have.add(last10(phonesNew[0])); }
+        if (Object.keys(fields).length) { up.fills.push({ id: match.id, name: contactName, fields }); did = true; }
+        extra.forEach((ph, n) => { up.contacts.push({ name: `${contactName} (${n + 2})`, phone: ph, is_primary: false }); up.have.add(last10(ph)); did = true; });
+      } else if ((contactName && !up.queuedNames.has(norm(contactName))) || emailNew || phonesNew.length) {
+        const rowsOut = contactRows([{ contactName, email: emailNew ? email : "", phones: phonesNew }]);
+        const noContactsYet = up.known.length === 0 && up.contacts.length === 0;
+        rowsOut.forEach((c, n) => up.contacts.push({ ...c, is_primary: noContactsYet && n === 0 }));
+        if (rowsOut.length) { did = true; if (emailNew) seenEmails.add(email); phonesNew.forEach((ph) => up.have.add(last10(ph))); if (contactName) up.queuedNames.add(norm(contactName)); }
+      }
+      if (!did) return skip(`Already in the CRM as ${co.name}, nothing new to add`);
+      if (fresh) { updateByKey.set(key, up); updates.push(up); }
       return;
     }
-    if (seenNames.has(key)) return skip("Appears earlier in this file");
-    if (email && !EMAIL_OK.test(email)) return skip(`Email doesn't look right (${get("email")})`);
+
+    // ---- A company we don't have yet ----
+    const prior = readyByKey.get(key);
     if (email && existingEmails.has(email)) return skip(`Email already saved on ${existingEmails.get(email)}`);
     if (email && seenEmails.has(email)) return skip("Email appears earlier in this file");
+    if (prior) {
+      // Another person at a company that appeared on an earlier row.
+      if (!hasPerson) return skip("Appears earlier in this file");
+      const haveNums = new Set(prior.phones.map(last10));
+      const newPh = phones.filter((ph) => !haveNums.has(last10(ph)));
+      const known = prior.people.some((q) => contactName && norm(q.contactName) === norm(contactName) && !email && !newPh.length);
+      if (known || (!contactName && !email && !newPh.length)) return skip("Appears earlier in this file");
+      prior.people.push({ contactName, email, phones: newPh });
+      prior.phones.push(...newPh);
+      if (email) seenEmails.add(email);
+      return;
+    }
 
     if (ctx.role === "geo_partner") {
       if (region && region.toLowerCase() !== myRegion) return skip(`Region ${region} is outside yours`);
@@ -207,11 +245,12 @@ export function analyze(headers, rows, ctx) {
     }
     const ind = matchIndustry(get("industry"));
     if (ind.unknown) notes.unknownIndustry.set(ind.unknown, (notes.unknownIndustry.get(ind.unknown) || 0) + 1);
-    if (!email && !phones.length) notes.noContact++;
+    if (!hasPerson) notes.noContact++;
 
-    seenNames.add(key);
     if (email) seenEmails.add(email);
-    ready.push({ line, name, email, phones, region: region || null, industry: ind.value });
+    const entry = { line, name, email, phones: [...phones], people: hasPerson ? [person] : [], region: region || null, industry: ind.value };
+    readyByKey.set(key, entry);
+    ready.push(entry);
   });
 
   if (ready.length > MAX_ROWS) {
@@ -230,15 +269,18 @@ export function companyFields(r) {
     deal_type: fixed ? "fixed_rent" : "enterprise", deal_value: fixed ? 100 : 0,
   };
 }
-// A ready row -> its contact rows. The email (if any) and the first number share the primary contact;
-// each further number is its own contact, named by the number. A phone-only row's first number is primary.
-export function contactRows(r) {
-  const phones = r.phones || [];
-  if (r.email) {
-    return [
-      { name: r.email.split("@")[0], email: r.email, phone: phones[0] || null, is_primary: true },
-      ...phones.slice(1).map((ph) => ({ name: ph, phone: ph, is_primary: false })),
-    ];
+// People -> contact rows to insert. A person's email and first number share one contact, named by
+// "Contact name" (else the email's first part, else the number); each further number is another
+// contact, "Name (2)". The very first contact is primary.
+export function contactRows(people) {
+  const out = [];
+  for (const p of people || []) {
+    const phones = p.phones || [];
+    if (!p.contactName && !p.email && !phones.length) continue;
+    const base = p.contactName || (p.email ? p.email.split("@")[0] : phones[0]);
+    const first = { name: base, ...(p.email ? { email: p.email } : {}), ...(phones[0] ? { phone: phones[0] } : {}) };
+    out.push(first);
+    phones.slice(1).forEach((ph, n) => out.push({ name: p.contactName ? `${p.contactName} (${n + 2})` : ph, phone: ph }));
   }
-  return phones.map((ph, i) => ({ name: ph, phone: ph, is_primary: i === 0 }));
+  return out.map((c, i) => ({ ...c, is_primary: i === 0 }));
 }

@@ -3,7 +3,7 @@ import { UploadCloud, Download } from "lucide-react";
 import { T } from "../theme.js";
 import Modal from "./Modal.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
-import { insertCompaniesBulk, insertContactsBulk } from "../lib/api/companies.js";
+import { insertCompaniesBulk, insertContactsBulk, updateContact } from "../lib/api/companies.js";
 import { readTable, analyze, companyFields, contactRows, nameKey, MAX_ROWS, OPTIONAL_LABELS, TEMPLATE_CSV } from "../lib/importCompanies.js";
 
 const CHUNK = 100;
@@ -56,7 +56,7 @@ export default function ImportCompaniesModal({ companies, profiles = [], regionC
   const run = async () => {
     setBusy(true); setError(null);
     const rows = check.ready;
-    let companiesAdded = 0, contactsAdded = 0, contactProblem = null, existingUpdated = 0;
+    let companiesAdded = 0, contactsAdded = 0, contactProblem = null, existingUpdated = 0, filled = 0;
     try {
       for (let i = 0; i < rows.length; i += CHUNK) {
         const chunk = rows.slice(i, i + CHUNK);
@@ -68,7 +68,7 @@ export default function ImportCompaniesModal({ companies, profiles = [], regionC
         })));
         companiesAdded += created.length;
         const byKey = new Map(created.map((c) => [nameKey(c.name), c.id]));
-        const contacts = chunk.filter((r) => byKey.has(nameKey(r.name))).flatMap((r) => contactRows(r).map((c) => ({ company_id: byKey.get(nameKey(r.name)), ...c })));
+        const contacts = chunk.filter((r) => byKey.has(nameKey(r.name))).flatMap((r) => contactRows(r.people).map((c) => ({ company_id: byKey.get(nameKey(r.name)), ...c })));
         if (contacts.length) {
           try { await insertContactsBulk(contacts); contactsAdded += contacts.length; } catch (e) { contactProblem = e.message || "contacts couldn't be saved"; }
         }
@@ -79,8 +79,12 @@ export default function ImportCompaniesModal({ companies, profiles = [], regionC
         const chunk = ups.slice(i, i + CHUNK);
         setProgress(`Updating ${Math.min(i + CHUNK, ups.length)} of ${ups.length} existing…`);
         try {
-          await insertContactsBulk(chunk.flatMap((u) => u.contacts.map((c) => ({ company_id: u.companyId, ...c }))));
-          contactsAdded += chunk.reduce((n, u) => n + u.contacts.length, 0);
+          const toAdd = chunk.flatMap((u) => u.contacts.map((c) => ({ company_id: u.companyId, ...c })));
+          if (toAdd.length) await insertContactsBulk(toAdd);
+          contactsAdded += toAdd.length;
+          const fills = chunk.flatMap((u) => u.fills);
+          for (let f = 0; f < fills.length; f += 20) await Promise.all(fills.slice(f, f + 20).map((x) => updateContact(x.id, x.fields)));
+          filled += fills.length;
           existingUpdated += chunk.length;
         } catch (e) { contactProblem = e.message || "contacts couldn't be saved"; }
       }
@@ -88,7 +92,7 @@ export default function ImportCompaniesModal({ companies, profiles = [], regionC
       setError(`${companiesAdded ? `${companiesAdded} companies were added before it stopped. ` : ""}${e.message || "Something went wrong."}`);
     }
     setBusy(false); setProgress("");
-    if (companiesAdded || existingUpdated) { setResult({ companiesAdded, existingUpdated, contactsAdded, contactProblem, skipped: check.skipped }); onDone?.(); }
+    if (companiesAdded || existingUpdated) { setResult({ companiesAdded, existingUpdated, filled, contactsAdded, contactProblem, skipped: check.skipped }); onDone?.(); }
   };
 
   const notes = check?.notes;
@@ -101,7 +105,7 @@ export default function ImportCompaniesModal({ companies, profiles = [], regionC
           <p>
             {result.companiesAdded > 0 && <>Added <b>{result.companiesAdded}</b> {result.companiesAdded === 1 ? "company" : "companies"} as Leads{repId ? `, assigned to ${people.find((p) => p.id === repId)?.name || "them"}` : ""}. </>}
             {result.existingUpdated > 0 && <>Added contacts to <b>{result.existingUpdated}</b> {result.existingUpdated === 1 ? "company" : "companies"} already in the CRM. </>}
-            {result.contactsAdded} new {result.contactsAdded === 1 ? "contact" : "contacts"} saved in all.
+            {result.contactsAdded} new {result.contactsAdded === 1 ? "contact" : "contacts"} saved{result.filled > 0 && <>, and {result.filled} existing {result.filled === 1 ? "contact" : "contacts"} got a phone or email filled in</>}.
           </p>
           {result.contactProblem && <p className="text-xs" style={{ color: T.red }}>Some contacts weren't saved: {result.contactProblem}</p>}
           {result.skipped.length > 0 && (
@@ -121,7 +125,7 @@ export default function ImportCompaniesModal({ companies, profiles = [], regionC
       ) : (
         <div className="flex flex-col gap-3">
           <p className="text-xs" style={{ color: T.textDim, lineHeight: 1.5 }}>
-            Upload a .csv or .xlsx with a <b>Company name</b> column. Optional: {OPTIONAL_LABELS.join(", ")} (other columns are ignored). Each row becomes a Lead; an email and/or phone number saves as the contact (extra phone columns add more numbers), so replies file themselves. Up to {MAX_ROWS} rows at a time.
+            Upload a .csv or .xlsx with a <b>Company name</b> column. Optional: {OPTIONAL_LABELS.join(", ")} (other columns are ignored). Each row becomes a Lead; a <b>Contact name</b> ties the email and phone on that row to that person (one row per person is fine; a company can repeat). Without a name, an email or phone alone is saved as the contact, so replies file themselves. Up to {MAX_ROWS} rows at a time.
           </p>
           {canPickRegion && regions.length > 0 && (
             <label className="flex flex-col gap-1 text-xs" style={{ color: T.textDim }}>
@@ -170,7 +174,7 @@ export default function ImportCompaniesModal({ companies, profiles = [], regionC
                   {check.ready.slice(0, 6).map((r) => (
                     <div key={r.line} className="px-3 py-1.5 flex justify-between gap-2" style={{ borderBottom: `1px solid ${T.borderSoft}`, color: T.text }}>
                       <span className="truncate">{r.name}</span>
-                      <span className="truncate" style={{ color: T.textFaint }}>{[r.industry, r.region, r.email, ...(r.phones || [])].filter(Boolean).join(" · ")}</span>
+                      <span className="truncate" style={{ color: T.textFaint }}>{[r.industry, r.region, ...r.people.map((p) => [p.contactName, p.email, ...p.phones].filter(Boolean).join(" "))].filter(Boolean).join(" · ")}</span>
                     </div>
                   ))}
                   {check.ready.length > 6 && <div className="px-3 py-1.5" style={{ color: T.textFaint }}>and {check.ready.length - 6} more</div>}
