@@ -16,6 +16,10 @@
 // also asks for the list of saved contact emails ({"action":"contacts"}) so
 // it can filter before anything leaves their inbox.
 //
+// The shared mailbox may also receive a copy of all outside mail from a Google Workspace routing
+// rule; its script then posts {"drop_unmatched": true} so mail from people who aren't saved
+// contacts is discarded instead of queued (teammate forwards are still kept).
+//
 // Inbound (from someone outside the team): matched to a contact by email and
 // logged as an Email on that company's Communications Log (which also resets
 // its "last contact" clock). Outbound copies (a team member BCC'd the
@@ -66,7 +70,7 @@ Deno.serve(async (req) => {
   const secret = Deno.env.get("MAIL_WEBHOOK_SECRET");
   if (!secret || req.headers.get("x-webhook-secret") !== secret) return json({ error: "Unauthorized" }, 401);
 
-  let body: { messages?: Record<string, unknown>[]; action?: string } = {};
+  let body: { messages?: Record<string, unknown>[]; action?: string; drop_unmatched?: boolean } = {};
   try { body = await req.json(); } catch { return json({ error: "Invalid JSON" }, 400); }
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
@@ -155,6 +159,11 @@ Deno.serve(async (req) => {
       message_id: messageId, direction: outbound ? "outbound" : "inbound", from_email: from, from_name: fromName,
       to_emails: to.join(", ") || null, subject, snippet: snippet || null, received_at: receivedAt,
     };
+
+    // The shared mailbox receives a copy of ALL the company's outside mail (a Workspace routing
+    // rule), so it asks us to keep only what matches a saved contact. A deliberate forward from a
+    // teammate is still kept for an Owner to place, as is anything the personal scripts send.
+    if (!contact && body.drop_unmatched === true && !fwd) { counts.skipped++; continue; }
 
     if (!contact) {
       const { error } = await admin.from("inbound_emails").insert({ ...row, status: "unmatched" });

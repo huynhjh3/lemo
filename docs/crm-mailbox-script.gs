@@ -2,8 +2,8 @@
 // as the shared CRM mailbox (lemowellness@gmail.com).
 //
 // Every 5 minutes it sends any new messages to the CRM's mail-intake function,
-// which logs replies from known contacts onto their company and holds the
-// rest for you in CRM -> Inbox -> Replies.
+// which logs mail to/from saved contacts onto their company. Mail from people who aren't
+// saved is discarded; a teammate's "Fwd:" to this inbox is held in CRM -> Inbox -> Replies.
 
 const ENDPOINT = 'https://lxmvtowhqzghmnkjtimo.supabase.co/functions/v1/mail-intake';
 const SECRET = 'PASTE_YOUR_MAIL_WEBHOOK_SECRET_HERE';
@@ -23,7 +23,13 @@ function syncToCrm() {
   const props = PropertiesService.getScriptProperties();
   // First run looks back 3 days; after that, only what's new since the last run.
   const last = Number(props.getProperty('lastSync')) || (Date.now() - 3 * 24 * 3600 * 1000);
-  const threads = GmailApp.search('in:anywhere -in:spam -in:trash after:' + Math.floor(last / 1000), 0, 50);
+  // Page through everything new (this inbox gets a copy of all company mail, so there can be a lot).
+  const threads = [];
+  for (let start = 0; start < 500; start += 100) {
+    const page = GmailApp.search('in:anywhere -in:spam -in:trash after:' + Math.floor(last / 1000), start, 100);
+    page.forEach(function (t) { threads.push(t); });
+    if (page.length < 100) break;
+  }
 
   const messages = [];
   let newest = last;
@@ -43,19 +49,23 @@ function syncToCrm() {
       });
     });
   });
-  if (!messages.length) return;
+  if (!messages.length) { props.setProperty('lastSync', String(newest)); return; }
 
-  const res = UrlFetchApp.fetch(ENDPOINT, {
-    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
-    headers: { 'X-Webhook-Secret': SECRET },
-    payload: JSON.stringify({ messages: messages }),
-  });
-  if (res.getResponseCode() === 200) {
-    props.setProperty('lastSync', String(newest));
-  } else {
-    // Leave lastSync alone so the next run retries these messages.
-    console.error('CRM sync failed: ' + res.getResponseCode() + ' ' + res.getContentText());
+  // Send in batches of 50; only move lastSync forward once every batch has gone through.
+  for (let i = 0; i < messages.length; i += 50) {
+    const res = UrlFetchApp.fetch(ENDPOINT, {
+      method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      headers: { 'X-Webhook-Secret': SECRET },
+      // drop_unmatched: this inbox gets a copy of all company mail, so only mail with a saved contact is kept.
+      payload: JSON.stringify({ messages: messages.slice(i, i + 50), drop_unmatched: true }),
+    });
+    if (res.getResponseCode() !== 200) {
+      // Leave lastSync alone so the next run retries these messages.
+      console.error('CRM sync failed: ' + res.getResponseCode() + ' ' + res.getContentText());
+      return;
+    }
   }
+  props.setProperty('lastSync', String(newest));
 }
 
 // Run this once by hand to create the 5-minute schedule.
