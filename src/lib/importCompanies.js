@@ -202,12 +202,17 @@ export function analyze(headers, rows, ctx) {
       // Which existing contact does this row belong to? Same name, else same email, else (a row with
       // just a company-level number) the primary contact that has no phone yet.
       let match = contactName ? up.known.find((k) => k.key === norm(contactName)) : null;
+      // The CRM may already hold this number on a contact with no real name (named by the number or
+      // the email); find that contact by its number and give it the name from this row.
+      if (!match && phones.length) match = up.known.find((k) => k.phone && phones.some((ph) => last10(ph) === last10(k.phone))) || null;
       if (!match && email) match = up.known.find((k) => (k.email || "").trim().toLowerCase() === email) || null;
       if (!match && !contactName && !email) match = up.known.find((k) => k.primary && !k.phone) || up.known.find((k) => !k.phone) || null;
       let did = false;
       if (match) {
         const fields = {};
         let extra = phonesNew;
+        const placeholder = (k) => { const n = String(k.name || "").trim(); return !n || (n.replace(/\D/g, "").length >= 7 && !/[a-z]/i.test(n)) || (!!k.email && n.toLowerCase() === String(k.email).split("@")[0].toLowerCase()); };
+        if (contactName && norm(match.name) !== norm(contactName) && placeholder(match)) { fields.name = contactName; match.name = contactName; match.key = norm(contactName); }
         if (emailNew && !match.email) { fields.email = email; seenEmails.add(email); }
         if (phonesNew.length && !match.phone) { fields.phone = phonesNew[0]; extra = phonesNew.slice(1); match.phone = phonesNew[0]; up.have.add(last10(phonesNew[0])); }
         if (Object.keys(fields).length) { up.fills.push({ id: match.id, name: match.name, fields }); did = true; }

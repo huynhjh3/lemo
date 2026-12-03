@@ -105,7 +105,7 @@ export default function ImportCompaniesModal({ companies, profiles = [], regionC
           <p>
             {result.companiesAdded > 0 && <>Added <b>{result.companiesAdded}</b> {result.companiesAdded === 1 ? "company" : "companies"} as Leads{repId ? `, assigned to ${people.find((p) => p.id === repId)?.name || "them"}` : ""}. </>}
             {result.existingUpdated > 0 && <>Added contacts to <b>{result.existingUpdated}</b> {result.existingUpdated === 1 ? "company" : "companies"} already in the CRM. </>}
-            {result.contactsAdded} new {result.contactsAdded === 1 ? "contact" : "contacts"} saved{result.filled > 0 && <>, and {result.filled} existing {result.filled === 1 ? "contact" : "contacts"} got a phone or email filled in</>}.
+            {result.contactsAdded} new {result.contactsAdded === 1 ? "contact" : "contacts"} saved{result.filled > 0 && <>, and {result.filled} existing {result.filled === 1 ? "contact" : "contacts"} got a name, phone or email filled in</>}.
           </p>
           {result.contactProblem && <p className="text-xs" style={{ color: T.red }}>Some contacts weren't saved: {result.contactProblem}</p>}
           {result.skipped.length > 0 && (
