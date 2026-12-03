@@ -3,6 +3,7 @@
 //
 // Columns (names are matched loosely, so "Company", "E-mail" or "Segment" work too):
 //   Company name (required) · Contact name · Email · Phone · Region · Industry (all optional)
+// A "Title" column (also "Title (as published)") becomes that contact's role; "GM email" counts as Email.
 // A "Contact name" (or First name + Last name) ties the email and phone on that row to that person.
 // A company can have several rows, one per person; they all land on the same company.
 // A row only needs a company name. An email and/or phone number(s) become contacts; with neither,
@@ -15,16 +16,16 @@ import { INDUSTRY_OPTIONS } from "../theme.js";
 export const MAX_ROWS = 500;
 export const REQUIRED = [
   { key: "name", label: "Company name", required: true, aliases: ["company name", "company", "name", "business name", "business", "account", "account name", "organization", "organisation"] },
-  { key: "email", label: "Email", aliases: ["email", "e mail", "email address", "contact email", "contact e mail", "primary email"] },
+  { key: "email", label: "Email", aliases: ["email", "e mail", "email address", "contact email", "contact e mail", "primary email", "gm email", "gm e mail", "general manager email"] },
   { key: "contact", label: "Contact name", aliases: ["contact name", "contact", "contact person", "person", "full name", "contact full name", "decision maker", "point of contact", "poc"] },
   { key: "first", label: "First name", hidden: true, aliases: ["first name", "first", "contact first name", "given name"] },
   { key: "last", label: "Last name", hidden: true, aliases: ["last name", "last", "surname", "family name", "contact last name"] },
+  { key: "role", label: "Title", aliases: ["title", "title as published", "job title", "position", "role", "contact title"] },
   { key: "phone", label: "Phone", aliases: ["phone", "phone number", "telephone", "telephone number", "tel", "mobile", "mobile number", "cell", "cell phone", "cell number", "number", "contact phone", "contact number", "direct", "direct line", "office phone", "work phone", "main phone"] },
   { key: "region", label: "Region", aliases: ["region", "area", "territory", "market"] },
   { key: "industry", label: "Industry", aliases: ["industry", "segment", "category", "vertical"] },
 ];
 export const OPTIONAL_LABELS = REQUIRED.filter((r) => !r.required && !r.hidden).map((r) => r.label);
-export const TEMPLATE_CSV = `${REQUIRED.filter((r) => !r.hidden).map((r) => r.label).join(",")}\r\n`;
 
 const EMAIL_OK = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const norm = (s) => String(s ?? "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
@@ -181,7 +182,8 @@ export function analyze(headers, rows, ctx) {
     const email = get("email").toLowerCase();
     const phones = [...new Set(cols.phones.map((c) => cleanPhone(row[c])).filter(Boolean))];
     const contactName = get("contact") || [get("first"), get("last")].filter(Boolean).join(" ");
-    const person = { contactName, email, phones };
+    const role = get("role");
+    const person = { contactName, email, phones, role };
     const hasPerson = !!(contactName || email || phones.length);
     let region = get("region");
     const skip = (reason) => skipped.push({ line, name: name || "(no name)", reason });
@@ -196,7 +198,7 @@ export function analyze(headers, rows, ctx) {
     if (co) {
       let up = updateByKey.get(key);
       const fresh = !up;
-      if (fresh) up = { line, name: co.name, companyId: co.id, contacts: [], fills: [], have: new Set((co.contacts || []).map((p) => last10(p.phone)).filter(Boolean)), known: (co.contacts || []).map((p) => ({ id: p.id, name: p.name, key: norm(p.name), email: p.email, phone: p.phone, primary: p.primary })), queuedNames: new Set() };
+      if (fresh) up = { line, name: co.name, companyId: co.id, contacts: [], fills: [], have: new Set((co.contacts || []).map((p) => last10(p.phone)).filter(Boolean)), known: (co.contacts || []).map((p) => ({ id: p.id, role: p.role, name: p.name, key: norm(p.name), email: p.email, phone: p.phone, primary: p.primary })), queuedNames: new Set() };
       const emailNew = email && !existingEmails.has(email) && !seenEmails.has(email);
       const phonesNew = phones.filter((ph) => !up.have.has(last10(ph)));
       // Which existing contact does this row belong to? Same name, else same email, else (a row with
@@ -212,13 +214,14 @@ export function analyze(headers, rows, ctx) {
         const fields = {};
         let extra = phonesNew;
         const placeholder = (k) => { const n = String(k.name || "").trim(); return !n || (n.replace(/\D/g, "").length >= 7 && !/[a-z]/i.test(n)) || (!!k.email && n.toLowerCase() === String(k.email).split("@")[0].toLowerCase()); };
+        if (role && !match.role) { fields.role = role; match.role = role; }
         if (contactName && norm(match.name) !== norm(contactName) && placeholder(match)) { fields.name = contactName; match.name = contactName; match.key = norm(contactName); }
         if (emailNew && !match.email) { fields.email = email; seenEmails.add(email); }
         if (phonesNew.length && !match.phone) { fields.phone = phonesNew[0]; extra = phonesNew.slice(1); match.phone = phonesNew[0]; up.have.add(last10(phonesNew[0])); }
         if (Object.keys(fields).length) { up.fills.push({ id: match.id, name: match.name, fields }); did = true; }
         extra.forEach((ph, n) => { up.contacts.push({ name: `${match.name} (${n + 2})`, phone: ph, is_primary: false }); up.have.add(last10(ph)); did = true; });
       } else if ((contactName && !up.queuedNames.has(norm(contactName))) || emailNew || phonesNew.length) {
-        const rowsOut = contactRows([{ contactName, email: emailNew ? email : "", phones: phonesNew }]);
+        const rowsOut = contactRows([{ contactName, email: emailNew ? email : "", phones: phonesNew, role }]);
         const noContactsYet = up.known.length === 0 && up.contacts.length === 0;
         rowsOut.forEach((c, n) => up.contacts.push({ ...c, is_primary: noContactsYet && n === 0 }));
         if (rowsOut.length) { did = true; if (emailNew) seenEmails.add(email); phonesNew.forEach((ph) => up.have.add(last10(ph))); if (contactName) up.queuedNames.add(norm(contactName)); }
@@ -239,7 +242,7 @@ export function analyze(headers, rows, ctx) {
       const newPh = phones.filter((ph) => !haveNums.has(last10(ph)));
       const known = prior.people.some((q) => contactName && norm(q.contactName) === norm(contactName) && !email && !newPh.length);
       if (known || (!contactName && !email && !newPh.length)) return skip("Appears earlier in this file");
-      prior.people.push({ contactName, email, phones: newPh });
+      prior.people.push({ contactName, email, phones: newPh, role });
       prior.phones.push(...newPh);
       if (email) seenEmails.add(email);
       return;
@@ -287,7 +290,7 @@ export function contactRows(people) {
     const phones = p.phones || [];
     if (!p.contactName && !p.email && !phones.length) continue;
     const base = p.contactName || (p.email ? p.email.split("@")[0] : phones[0]);
-    const first = { name: base, ...(p.email ? { email: p.email } : {}), ...(phones[0] ? { phone: phones[0] } : {}) };
+    const first = { name: base, ...(p.role ? { role: p.role } : {}), ...(p.email ? { email: p.email } : {}), ...(phones[0] ? { phone: phones[0] } : {}) };
     out.push(first);
     phones.slice(1).forEach((ph, n) => out.push({ name: p.contactName ? `${p.contactName} (${n + 2})` : ph, phone: ph }));
   }

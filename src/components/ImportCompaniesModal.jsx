@@ -4,17 +4,16 @@ import { T } from "../theme.js";
 import Modal from "./Modal.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 import { insertCompaniesBulk, insertContactsBulk, updateContact } from "../lib/api/companies.js";
-import { readTable, analyze, companyFields, contactRows, nameKey, MAX_ROWS, OPTIONAL_LABELS, TEMPLATE_CSV } from "../lib/importCompanies.js";
+import { readTable, analyze, companyFields, contactRows, nameKey, MAX_ROWS, OPTIONAL_LABELS } from "../lib/importCompanies.js";
 
 const CHUNK = 100;
 const btn = "text-sm font-medium rounded-lg py-2.5";
 
+// The template is a ready-made spreadsheet served from /public.
 function downloadTemplate() {
-  const url = URL.createObjectURL(new Blob([TEMPLATE_CSV], { type: "text/csv" }));
   const a = document.createElement("a");
-  a.href = url; a.download = "company-import-template.csv";
+  a.href = "/company-import-template.xlsx"; a.download = "company-import-template.xlsx";
   document.body.appendChild(a); a.click(); a.remove();
-  URL.revokeObjectURL(url);
 }
 
 // Bulk-add companies from a spreadsheet. Needs a Company name column; Email, Phone, Region and
