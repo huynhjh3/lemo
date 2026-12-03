@@ -196,18 +196,22 @@ export function analyze(headers, rows, ctx) {
     if (co) {
       let up = updateByKey.get(key);
       const fresh = !up;
-      if (fresh) up = { line, name: co.name, companyId: co.id, contacts: [], fills: [], have: new Set((co.contacts || []).map((p) => last10(p.phone)).filter(Boolean)), known: (co.contacts || []).map((p) => ({ id: p.id, key: norm(p.name), email: p.email, phone: p.phone })), queuedNames: new Set() };
+      if (fresh) up = { line, name: co.name, companyId: co.id, contacts: [], fills: [], have: new Set((co.contacts || []).map((p) => last10(p.phone)).filter(Boolean)), known: (co.contacts || []).map((p) => ({ id: p.id, name: p.name, key: norm(p.name), email: p.email, phone: p.phone, primary: p.primary })), queuedNames: new Set() };
       const emailNew = email && !existingEmails.has(email) && !seenEmails.has(email);
       const phonesNew = phones.filter((ph) => !up.have.has(last10(ph)));
-      const match = contactName ? up.known.find((k) => k.key === norm(contactName)) : null;
+      // Which existing contact does this row belong to? Same name, else same email, else (a row with
+      // just a company-level number) the primary contact that has no phone yet.
+      let match = contactName ? up.known.find((k) => k.key === norm(contactName)) : null;
+      if (!match && email) match = up.known.find((k) => (k.email || "").trim().toLowerCase() === email) || null;
+      if (!match && !contactName && !email) match = up.known.find((k) => k.primary && !k.phone) || up.known.find((k) => !k.phone) || null;
       let did = false;
       if (match) {
         const fields = {};
         let extra = phonesNew;
         if (emailNew && !match.email) { fields.email = email; seenEmails.add(email); }
         if (phonesNew.length && !match.phone) { fields.phone = phonesNew[0]; extra = phonesNew.slice(1); match.phone = phonesNew[0]; up.have.add(last10(phonesNew[0])); }
-        if (Object.keys(fields).length) { up.fills.push({ id: match.id, name: contactName, fields }); did = true; }
-        extra.forEach((ph, n) => { up.contacts.push({ name: `${contactName} (${n + 2})`, phone: ph, is_primary: false }); up.have.add(last10(ph)); did = true; });
+        if (Object.keys(fields).length) { up.fills.push({ id: match.id, name: match.name, fields }); did = true; }
+        extra.forEach((ph, n) => { up.contacts.push({ name: `${match.name} (${n + 2})`, phone: ph, is_primary: false }); up.have.add(last10(ph)); did = true; });
       } else if ((contactName && !up.queuedNames.has(norm(contactName))) || emailNew || phonesNew.length) {
         const rowsOut = contactRows([{ contactName, email: emailNew ? email : "", phones: phonesNew }]);
         const noContactsYet = up.known.length === 0 && up.contacts.length === 0;
