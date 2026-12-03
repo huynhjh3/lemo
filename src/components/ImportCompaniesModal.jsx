@@ -4,7 +4,7 @@ import { T } from "../theme.js";
 import Modal from "./Modal.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 import { insertCompaniesBulk, insertContactsBulk } from "../lib/api/companies.js";
-import { readTable, analyze, companyFields, contactFields, nameKey, MAX_ROWS, OPTIONAL_LABELS, TEMPLATE_CSV } from "../lib/importCompanies.js";
+import { readTable, analyze, companyFields, contactRows, nameKey, MAX_ROWS, OPTIONAL_LABELS, TEMPLATE_CSV } from "../lib/importCompanies.js";
 
 const CHUNK = 100;
 const btn = "text-sm font-medium rounded-lg py-2.5";
@@ -17,8 +17,8 @@ function downloadTemplate() {
   URL.revokeObjectURL(url);
 }
 
-// Bulk-add companies from a spreadsheet. Needs a Company name column; Email, Region and
-// Industry are optional; each row becomes a Lead (and a primary contact when it has an email), exactly as
+// Bulk-add companies from a spreadsheet. Needs a Company name column; Email, Phone, Region and
+// Industry are optional; each row becomes a Lead (and contacts from its email and phone numbers), exactly as
 // if it had been added with New Company.
 export default function ImportCompaniesModal({ companies, profiles = [], regionColors = {}, onClose, onDone }) {
   const { profile } = useAuth();
@@ -68,7 +68,7 @@ export default function ImportCompaniesModal({ companies, profiles = [], regionC
         })));
         companiesAdded += created.length;
         const byKey = new Map(created.map((c) => [nameKey(c.name), c.id]));
-        const contacts = chunk.filter((r) => r.email && byKey.has(nameKey(r.name))).map((r) => ({ company_id: byKey.get(nameKey(r.name)), ...contactFields(r) }));
+        const contacts = chunk.filter((r) => byKey.has(nameKey(r.name))).flatMap((r) => contactRows(r).map((c) => ({ company_id: byKey.get(nameKey(r.name)), ...c })));
         if (contacts.length) {
           try { await insertContactsBulk(contacts); contactsAdded += contacts.length; } catch (e) { contactProblem = e.message || "contacts couldn't be saved"; }
         }
@@ -87,7 +87,7 @@ export default function ImportCompaniesModal({ companies, profiles = [], regionC
     <Modal title="Import companies" onClose={onClose}>
       {result ? (
         <div className="flex flex-col gap-3 text-sm" style={{ color: T.text }}>
-          <p>Added <b>{result.companiesAdded}</b> {result.companiesAdded === 1 ? "company" : "companies"} as Leads{repId ? `, assigned to ${people.find((p) => p.id === repId)?.name || "them"}` : ""}, with {result.contactsAdded} contact {result.contactsAdded === 1 ? "email" : "emails"}.</p>
+          <p>Added <b>{result.companiesAdded}</b> {result.companiesAdded === 1 ? "company" : "companies"} as Leads{repId ? `, assigned to ${people.find((p) => p.id === repId)?.name || "them"}` : ""}, with {result.contactsAdded} {result.contactsAdded === 1 ? "contact" : "contacts"}.</p>
           {result.contactProblem && <p className="text-xs" style={{ color: T.red }}>Some contacts weren't saved: {result.contactProblem}</p>}
           {result.skipped.length > 0 && (
             <div className="text-xs">
@@ -106,7 +106,7 @@ export default function ImportCompaniesModal({ companies, profiles = [], regionC
       ) : (
         <div className="flex flex-col gap-3">
           <p className="text-xs" style={{ color: T.textDim, lineHeight: 1.5 }}>
-            Upload a .csv or .xlsx with a <b>Company name</b> column. Optional: {OPTIONAL_LABELS.join(", ")} (other columns are ignored). Each row becomes a Lead; an email saves as the contact, so replies file themselves. Up to {MAX_ROWS} rows at a time.
+            Upload a .csv or .xlsx with a <b>Company name</b> column. Optional: {OPTIONAL_LABELS.join(", ")} (other columns are ignored). Each row becomes a Lead; an email and/or phone number saves as the contact (extra phone columns add more numbers), so replies file themselves. Up to {MAX_ROWS} rows at a time.
           </p>
           {canPickRegion && regions.length > 0 && (
             <label className="flex flex-col gap-1 text-xs" style={{ color: T.textDim }}>
@@ -155,15 +155,15 @@ export default function ImportCompaniesModal({ companies, profiles = [], regionC
                   {check.ready.slice(0, 6).map((r) => (
                     <div key={r.line} className="px-3 py-1.5 flex justify-between gap-2" style={{ borderBottom: `1px solid ${T.borderSoft}`, color: T.text }}>
                       <span className="truncate">{r.name}</span>
-                      <span className="truncate" style={{ color: T.textFaint }}>{[r.industry, r.region, r.email].filter(Boolean).join(" · ")}</span>
+                      <span className="truncate" style={{ color: T.textFaint }}>{[r.industry, r.region, r.email, ...(r.phones || [])].filter(Boolean).join(" · ")}</span>
                     </div>
                   ))}
                   {check.ready.length > 6 && <div className="px-3 py-1.5" style={{ color: T.textFaint }}>and {check.ready.length - 6} more</div>}
                 </div>
               )}
-              {(notes.noEmail > 0 || unknown.length > 0 || notes.regionIgnored) && (
+              {(notes.noContact > 0 || unknown.length > 0 || notes.regionIgnored) && (
                 <ul className="text-[11px] flex flex-col gap-0.5" style={{ color: T.textFaint }}>
-                  {notes.noEmail > 0 && <li>{notes.noEmail} without an email will be added with no contact.</li>}
+                  {notes.noContact > 0 && <li>{notes.noContact} without an email or phone will be added with no contact.</li>}
                   {unknown.length > 0 && <li>Industry left blank where it didn't match our list: {unknown.slice(0, 4).map(([n, c]) => `${n} (${c})`).join(", ")}{unknown.length > 4 ? ", …" : ""}.</li>}
                   {notes.regionIgnored && <li>The Region column is ignored for your role; an Owner assigns regions.</li>}
                 </ul>

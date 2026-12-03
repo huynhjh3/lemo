@@ -2,9 +2,10 @@
 // "ready to import" or "skipped, and why", before anything is written.
 //
 // Columns (names are matched loosely, so "Company", "E-mail" or "Segment" work too):
-//   Company name (required) · Email · Region · Industry (all optional; the column can be missing)
-// A row only needs a company name; a blank or missing email just means no contact is saved, and
-// a blank or unrecognised industry is left blank to pick later.
+//   Company name (required) · Email · Phone · Region · Industry (all optional; the column can be missing)
+// A row only needs a company name. An email and/or phone number(s) become contacts; with neither,
+// no contact is saved. Several phone columns ("Phone", "Phone 2", "Mobile"...) each add a number.
+// A blank or unrecognised industry is left blank to pick later.
 import Papa from "papaparse";
 import JSZip from "jszip";
 import { INDUSTRY_OPTIONS } from "../theme.js";
@@ -13,6 +14,7 @@ export const MAX_ROWS = 500;
 export const REQUIRED = [
   { key: "name", label: "Company name", required: true, aliases: ["company name", "company", "name", "business name", "business", "account", "account name", "organization", "organisation"] },
   { key: "email", label: "Email", aliases: ["email", "e mail", "email address", "contact email", "contact e mail", "primary email"] },
+  { key: "phone", label: "Phone", aliases: ["phone", "phone number", "telephone", "telephone number", "tel", "mobile", "mobile number", "cell", "cell phone", "cell number", "number", "contact phone", "contact number", "direct", "direct line", "office phone", "work phone", "main phone"] },
   { key: "region", label: "Region", aliases: ["region", "area", "territory", "market"] },
   { key: "industry", label: "Industry", aliases: ["industry", "segment", "category", "vertical"] },
 ];
@@ -109,6 +111,16 @@ export async function readTable(file) {
 
 // ---- Checking it --------------------------------------------------------------
 
+// Every column that looks like a phone number ("Phone", "Phone 2", "Mobile"...), in file order.
+const phoneAliases = REQUIRED.find((r) => r.key === "phone").aliases;
+const isPhoneHeader = (h) => phoneAliases.includes(norm(h).replace(/ ?\d+$/, ""));
+// Digits-only length 7-15 is a plausible number; anything else (a note, "N/A") is ignored.
+const cleanPhone = (v) => {
+  const t = String(v ?? "").trim().replace(/\.0+$/, "");
+  const digits = t.replace(/\D/g, "");
+  return digits.length >= 7 && digits.length <= 15 ? t : "";
+};
+
 // Which column is which. `missing` lists required headers (only Company name) that aren't there.
 export function mapHeaders(headers) {
   const cols = {};
@@ -116,6 +128,7 @@ export function mapHeaders(headers) {
     const n = norm(h);
     for (const r of REQUIRED) if (!(r.key in cols) && r.aliases.includes(n)) cols[r.key] = i;
   });
+  cols.phones = headers.map((h, i) => (isPhoneHeader(h) ? i : -1)).filter((i) => i >= 0);
   return { cols, missing: REQUIRED.filter((r) => r.required && !(r.key in cols)).map((r) => r.label) };
 }
 
@@ -134,7 +147,7 @@ const matchIndustry = (raw) => {
 //   Consultant: the region column is ignored (an Owner assigns regions).
 export function analyze(headers, rows, ctx) {
   const { cols, missing } = mapHeaders(headers);
-  if (missing.length) return { missing, ready: [], skipped: [], notes: { noEmail: 0, unknownIndustry: new Map(), regionIgnored: false } };
+  if (missing.length) return { missing, ready: [], skipped: [], notes: { noContact: 0, unknownIndustry: new Map(), regionIgnored: false } };
 
   const existingNames = new Map(ctx.companies.map((c) => [nameKey(c.name), c.name]));
   const existingEmails = new Map();
@@ -148,13 +161,14 @@ export function analyze(headers, rows, ctx) {
   const skipped = [];
   const seenNames = new Set();
   const seenEmails = new Set();
-  const notes = { noEmail: 0, unknownIndustry: new Map(), regionIgnored: false };
+  const notes = { noContact: 0, unknownIndustry: new Map(), regionIgnored: false };
 
   rows.forEach((row, i) => {
     const line = i + 2; // spreadsheet line number, header is line 1
-    const get = (k) => (k in cols ? String(row[cols[k]] ?? "").trim() : "");
+    const get = (k) => (k in cols && k !== "phones" ? String(row[cols[k]] ?? "").trim() : "");
     const name = get("name");
     const email = get("email").toLowerCase();
+    const phones = [...new Set(cols.phones.map((i) => cleanPhone(row[i])).filter(Boolean))];
     let region = get("region");
     const skip = (reason) => skipped.push({ line, name: name || "(no name)", reason });
 
@@ -176,11 +190,11 @@ export function analyze(headers, rows, ctx) {
     }
     const ind = matchIndustry(get("industry"));
     if (ind.unknown) notes.unknownIndustry.set(ind.unknown, (notes.unknownIndustry.get(ind.unknown) || 0) + 1);
-    if (!email) notes.noEmail++;
+    if (!email && !phones.length) notes.noContact++;
 
     seenNames.add(key);
     if (email) seenEmails.add(email);
-    ready.push({ line, name, email, region: region || null, industry: ind.value });
+    ready.push({ line, name, email, phones, region: region || null, industry: ind.value });
   });
 
   if (ready.length > MAX_ROWS) {
@@ -199,4 +213,15 @@ export function companyFields(r) {
     deal_type: fixed ? "fixed_rent" : "enterprise", deal_value: fixed ? 100 : 0,
   };
 }
-export const contactFields = (r) => ({ name: r.email.split("@")[0], email: r.email, is_primary: true });
+// A ready row -> its contact rows. The email (if any) and the first number share the primary contact;
+// each further number is its own contact, named by the number. A phone-only row's first number is primary.
+export function contactRows(r) {
+  const phones = r.phones || [];
+  if (r.email) {
+    return [
+      { name: r.email.split("@")[0], email: r.email, phone: phones[0] || null, is_primary: true },
+      ...phones.slice(1).map((ph) => ({ name: ph, phone: ph, is_primary: false })),
+    ];
+  }
+  return phones.map((ph, i) => ({ name: ph, phone: ph, is_primary: i === 0 }));
+}
