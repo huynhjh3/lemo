@@ -147,9 +147,11 @@ const matchIndustry = (raw) => {
 //   Consultant: the region column is ignored (an Owner assigns regions).
 export function analyze(headers, rows, ctx) {
   const { cols, missing } = mapHeaders(headers);
-  if (missing.length) return { missing, ready: [], skipped: [], notes: { noContact: 0, unknownIndustry: new Map(), regionIgnored: false } };
+  if (missing.length) return { missing, ready: [], updates: [], skipped: [], notes: { noContact: 0, unknownIndustry: new Map(), regionIgnored: false } };
 
   const existingNames = new Map(ctx.companies.map((c) => [nameKey(c.name), c.name]));
+  const existingByKey = new Map(ctx.companies.map((c) => [nameKey(c.name), c]));
+  const last10 = (v) => String(v ?? "").replace(/\D/g, "").slice(-10);
   const existingEmails = new Map();
   for (const c of ctx.companies) for (const p of c.contacts || []) {
     const e = (p.email || "").trim().toLowerCase();
@@ -158,6 +160,7 @@ export function analyze(headers, rows, ctx) {
   const myRegion = (ctx.region || "").trim().toLowerCase();
 
   const ready = [];
+  const updates = []; // companies already in the CRM that get new contacts from this file
   const skipped = [];
   const seenNames = new Set();
   const seenEmails = new Set();
@@ -175,7 +178,21 @@ export function analyze(headers, rows, ctx) {
     if (!name) return skip("No company name");
     const key = nameKey(name);
     if (!key) return skip("Company name has no letters or digits");
-    if (existingNames.has(key)) return skip(`Already in the CRM as ${existingNames.get(key)}`);
+    if (existingNames.has(key)) {
+      // Already in the CRM: add any email / phone numbers it doesn't have yet instead of skipping it.
+      const co = existingByKey.get(key);
+      const have = new Set((co.contacts || []).map((p) => last10(p.phone)).filter(Boolean));
+      const newPhones = phones.filter((ph) => !have.has(last10(ph)));
+      const newEmail = email && EMAIL_OK.test(email) && !existingEmails.has(email) && !seenEmails.has(email) ? email : "";
+      if (!newEmail && !newPhones.length) return skip(`Already in the CRM as ${existingNames.get(key)}, nothing new to add`);
+      if (seenNames.has(key)) return skip("Appears earlier in this file");
+      const hasContacts = (co.contacts || []).length > 0;
+      const rows = contactRows({ email: newEmail, phones: newPhones }).map((c, i) => (hasContacts ? { ...c, is_primary: false } : c));
+      seenNames.add(key);
+      if (newEmail) seenEmails.add(newEmail);
+      updates.push({ line, name: co.name, companyId: co.id, contacts: rows });
+      return;
+    }
     if (seenNames.has(key)) return skip("Appears earlier in this file");
     if (email && !EMAIL_OK.test(email)) return skip(`Email doesn't look right (${get("email")})`);
     if (email && existingEmails.has(email)) return skip(`Email already saved on ${existingEmails.get(email)}`);
@@ -201,7 +218,7 @@ export function analyze(headers, rows, ctx) {
     const extra = ready.splice(MAX_ROWS);
     extra.forEach((r) => skipped.push({ line: r.line, name: r.name, reason: `Over the ${MAX_ROWS}-row limit; import the rest in another file` }));
   }
-  return { missing: [], ready, skipped, notes };
+  return { missing: [], ready, updates, skipped, notes };
 }
 
 // A ready row -> the fields the New Company form creates, so imported companies match hand-made ones.

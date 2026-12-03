@@ -56,7 +56,7 @@ export default function ImportCompaniesModal({ companies, profiles = [], regionC
   const run = async () => {
     setBusy(true); setError(null);
     const rows = check.ready;
-    let companiesAdded = 0, contactsAdded = 0, contactProblem = null;
+    let companiesAdded = 0, contactsAdded = 0, contactProblem = null, existingUpdated = 0;
     try {
       for (let i = 0; i < rows.length; i += CHUNK) {
         const chunk = rows.slice(i, i + CHUNK);
@@ -73,11 +73,22 @@ export default function ImportCompaniesModal({ companies, profiles = [], regionC
           try { await insertContactsBulk(contacts); contactsAdded += contacts.length; } catch (e) { contactProblem = e.message || "contacts couldn't be saved"; }
         }
       }
+      // Companies already in the CRM: add the new emails / phone numbers to them.
+      const ups = check.updates || [];
+      for (let i = 0; i < ups.length; i += CHUNK) {
+        const chunk = ups.slice(i, i + CHUNK);
+        setProgress(`Updating ${Math.min(i + CHUNK, ups.length)} of ${ups.length} existing…`);
+        try {
+          await insertContactsBulk(chunk.flatMap((u) => u.contacts.map((c) => ({ company_id: u.companyId, ...c }))));
+          contactsAdded += chunk.reduce((n, u) => n + u.contacts.length, 0);
+          existingUpdated += chunk.length;
+        } catch (e) { contactProblem = e.message || "contacts couldn't be saved"; }
+      }
     } catch (e) {
       setError(`${companiesAdded ? `${companiesAdded} companies were added before it stopped. ` : ""}${e.message || "Something went wrong."}`);
     }
     setBusy(false); setProgress("");
-    if (companiesAdded) { setResult({ companiesAdded, contactsAdded, contactProblem, skipped: check.skipped }); onDone?.(); }
+    if (companiesAdded || existingUpdated) { setResult({ companiesAdded, existingUpdated, contactsAdded, contactProblem, skipped: check.skipped }); onDone?.(); }
   };
 
   const notes = check?.notes;
@@ -87,7 +98,11 @@ export default function ImportCompaniesModal({ companies, profiles = [], regionC
     <Modal title="Import companies" onClose={onClose}>
       {result ? (
         <div className="flex flex-col gap-3 text-sm" style={{ color: T.text }}>
-          <p>Added <b>{result.companiesAdded}</b> {result.companiesAdded === 1 ? "company" : "companies"} as Leads{repId ? `, assigned to ${people.find((p) => p.id === repId)?.name || "them"}` : ""}, with {result.contactsAdded} {result.contactsAdded === 1 ? "contact" : "contacts"}.</p>
+          <p>
+            {result.companiesAdded > 0 && <>Added <b>{result.companiesAdded}</b> {result.companiesAdded === 1 ? "company" : "companies"} as Leads{repId ? `, assigned to ${people.find((p) => p.id === repId)?.name || "them"}` : ""}. </>}
+            {result.existingUpdated > 0 && <>Added contacts to <b>{result.existingUpdated}</b> {result.existingUpdated === 1 ? "company" : "companies"} already in the CRM. </>}
+            {result.contactsAdded} new {result.contactsAdded === 1 ? "contact" : "contacts"} saved in all.
+          </p>
           {result.contactProblem && <p className="text-xs" style={{ color: T.red }}>Some contacts weren't saved: {result.contactProblem}</p>}
           {result.skipped.length > 0 && (
             <div className="text-xs">
@@ -148,7 +163,7 @@ export default function ImportCompaniesModal({ companies, profiles = [], regionC
           {check && check.missing.length === 0 && (
             <>
               <div className="text-sm" style={{ color: T.text }}>
-                <b>{check.ready.length}</b> ready to import{check.skipped.length > 0 && <>, <b>{check.skipped.length}</b> skipped</>}
+                <b>{check.ready.length}</b> ready to import{check.updates.length > 0 && <>, <b>{check.updates.length}</b> existing {check.updates.length === 1 ? "company gets" : "companies get"} new contacts</>}{check.skipped.length > 0 && <>, <b>{check.skipped.length}</b> skipped</>}
               </div>
               {check.ready.length > 0 && (
                 <div className="rounded-lg overflow-hidden text-xs" style={{ border: `1px solid ${T.border}` }}>
@@ -182,8 +197,8 @@ export default function ImportCompaniesModal({ companies, profiles = [], regionC
                   )}
                 </div>
               )}
-              <button onClick={run} disabled={busy || check.ready.length === 0} className={btn} style={{ background: T.amber, color: T.bg, opacity: busy || check.ready.length === 0 ? 0.6 : 1 }}>
-                {busy ? progress || "Importing…" : `Import ${check.ready.length} ${check.ready.length === 1 ? "company" : "companies"}`}
+              <button onClick={run} disabled={busy || (check.ready.length === 0 && check.updates.length === 0)} className={btn} style={{ background: T.amber, color: T.bg, opacity: busy || (check.ready.length === 0 && check.updates.length === 0) ? 0.6 : 1 }}>
+                {busy ? progress || "Importing…" : check.ready.length === 0 ? `Add contacts to ${check.updates.length} existing ${check.updates.length === 1 ? "company" : "companies"}` : `Import ${check.ready.length} ${check.ready.length === 1 ? "company" : "companies"}${check.updates.length ? ` + update ${check.updates.length}` : ""}`}
               </button>
             </>
           )}
