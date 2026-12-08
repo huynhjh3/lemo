@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Users, ShieldAlert, ShieldCheck, UserPlus, Trash2, Check, X } from "lucide-react";
-import { T, ROLE_LABELS } from "../theme.js";
+import { T, ROLE_LABELS, alpha } from "../theme.js";
 import { Card, CardTitle, Dot } from "../components/ui.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useMasterAdminApprovals } from "../hooks/useMasterAdminApprovals.js";
@@ -64,14 +64,14 @@ export default function TeamPage({ profiles, companies, createUser, deleteUser, 
                     {p.is_master_admin && (
                       <span
                         className="text-[11px] px-2 py-0.5 rounded-full uppercase tracking-wide"
-                        style={{ color: T.red, background: `${T.red}14`, fontFamily: T.fontMono }}
+                        style={{ color: T.red, background: `${alpha(T.red, "14")}`, fontFamily: T.fontMono }}
                       >
                         Master Admin
                       </span>
                     )}
                     <span
                       className="text-[11px] px-2 py-0.5 rounded-full uppercase tracking-wide"
-                      style={{ color: p.role === "owner" ? T.amber : T.textDim, background: p.role === "owner" ? `${T.amber}14` : T.surface2, fontFamily: T.fontMono }}
+                      style={{ color: p.role === "owner" ? T.amber : T.textDim, background: p.role === "owner" ? `${alpha(T.amber, "14")}` : T.surface2, fontFamily: T.fontMono }}
                     >
                       {ROLE_LABELS[p.role] || p.role}
                     </span>
@@ -141,7 +141,7 @@ function PendingApprovalsCard({ approvalsState, createUser, deleteUser, refreshA
   };
 
   return (
-    <Card style={{ border: `1px solid ${T.amber}40` }}>
+    <Card style={{ border: `1px solid ${alpha(T.amber, "40")}` }}>
       <CardTitle icon={ShieldCheck}>Pending Approvals</CardTitle>
       <p className="text-xs mb-3" style={{ color: T.textFaint }}>
         Turning the site off, deleting an account, or inviting an Owner/Strategic Partner needs a second, different Master Admin to approve it here.

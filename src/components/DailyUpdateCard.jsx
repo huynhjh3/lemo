@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { CalendarDays, Copy, Check } from "lucide-react";
-import { T } from "../theme.js";
+import { T, alpha } from "../theme.js";
 import { Card, CardTitle } from "./ui.jsx";
 import { fmtMoney, fmtCount, dailyTotals, dailyUpdateText, toDateKey, TODAY } from "../lib/helpers.js";
 import * as dailyUpdatesApi from "../lib/api/dailyUpdates.js";
@@ -113,7 +113,7 @@ export default function DailyUpdateCard({ companies, canEdit }) {
           <button
             onClick={copy}
             className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg"
-            style={{ background: T.amber, color: "#1a1208", fontWeight: 600 }}
+            style={{ background: T.amber, color: T.bg, fontWeight: 600 }}
           >
             {copied ? <Check size={13} /> : <Copy size={13} />} {copied ? "Copied" : "Copy update"}
           </button>
@@ -187,7 +187,7 @@ export default function DailyUpdateCard({ companies, canEdit }) {
                 style={{
                   gridTemplateColumns: canEdit ? "64px 56px 48px 1fr" : "64px 1fr",
                   borderBottom: `1px solid ${T.borderSoft}`,
-                  background: d.key === dateKey ? `${T.amber}10` : undefined,
+                  background: d.key === dateKey ? `${alpha(T.amber, "10")}` : undefined,
                 }}
               >
                 <span style={{ color: T.text }}>{`${date.toLocaleDateString("en-US", { weekday: "short" })} ${date.getMonth() + 1}/${date.getDate()}`}</span>

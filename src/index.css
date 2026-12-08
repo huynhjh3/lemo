@@ -1,3 +1,22 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* Theme colours. Dark is the default look; light is chosen with the sun/moon button (or follows the device). */
+:root, :root[data-theme="dark"] {
+  color-scheme: dark;
+  --c-bg: #0C0A09; --c-surface: #1C1916; --c-surface2: #2E2B28;
+  --c-border: #2E2B28; --c-border-soft: #241F1C;
+  --c-text: #F2EDE6; --c-text-dim: #A79E93; --c-text-faint: #6E655B;
+  --c-amber: #E85D20; --c-teal: #7C9A6E; --c-red: #B23B2E; --c-blue: #4A6FA0; --c-yellow: #B8912E;
+  --c-shadow: rgba(0,0,0,0.45); --c-overlay: rgba(0,0,0,0.6);
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --c-bg: #F6F2EC; --c-surface: #FFFFFF; --c-surface2: #EFE9E1;
+  --c-border: #DDD5CA; --c-border-soft: #EAE4DB;
+  --c-text: #1C1916; --c-text-dim: #5F574E; --c-text-faint: #857C72;
+  --c-amber: #C94A12; --c-teal: #4C7A3F; --c-red: #B23B2E; --c-blue: #3E6492; --c-yellow: #8F6A0C;
+  --c-shadow: rgba(60,40,20,0.18); --c-overlay: rgba(28,25,22,0.4);
+}
+body { background: var(--c-bg); color: var(--c-text); margin: 0; }

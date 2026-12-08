@@ -2,7 +2,7 @@ import React from "react";
 import {
   ExternalLink, Info, Table2, ListOrdered, CheckSquare, ShieldCheck,
 } from "lucide-react";
-import { T } from "../theme.js";
+import { T, alpha } from "../theme.js";
 import { Card, CardTitle } from "../components/ui.jsx";
 
 const MANAGEMENT_TOOL_URL = "https://lemo-dashboard.vercel.app/";
@@ -61,7 +61,7 @@ export default function ManagementToolPage() {
       </div>
 
       <div className="flex flex-col gap-4">
-        <Card style={{ border: `1px solid ${T.amber}40` }}>
+        <Card style={{ border: `1px solid ${alpha(T.amber, "40")}` }}>
           <div className="flex items-center justify-between gap-4">
             <div>
               <h3 className="text-sm font-semibold mb-1" style={{ color: T.text, fontFamily: T.fontBody }}>Open the Management Tool</h3>
@@ -79,7 +79,7 @@ export default function ManagementToolPage() {
           </div>
         </Card>
 
-        <div className="rounded-xl p-4" style={{ background: `${T.amber}0d`, border: `1px solid ${T.amber}30` }}>
+        <div className="rounded-xl p-4" style={{ background: `${alpha(T.amber, "0d")}`, border: `1px solid ${alpha(T.amber, "30")}` }}>
           <div className="flex items-center gap-2 mb-1.5">
             <Info size={14} style={{ color: T.amber }} />
             <span className="text-xs font-semibold uppercase tracking-wide" style={{ color: T.amber, fontFamily: T.fontMono }}>The one-sentence version</span>
@@ -123,7 +123,7 @@ export default function ManagementToolPage() {
               >
                 <div
                   className="flex items-center justify-center rounded-full shrink-0"
-                  style={{ width: 22, height: 22, background: `${T.amber}14`, border: `1px solid ${T.amber}40`, color: T.amber, fontFamily: T.fontMono, fontSize: 11, fontWeight: 600 }}
+                  style={{ width: 22, height: 22, background: `${alpha(T.amber, "14")}`, border: `1px solid ${alpha(T.amber, "40")}`, color: T.amber, fontFamily: T.fontMono, fontSize: 11, fontWeight: 600 }}
                 >
                   {i + 1}
                 </div>
@@ -133,7 +133,7 @@ export default function ManagementToolPage() {
           </div>
         </Card>
 
-        <Card style={{ border: `1px solid ${T.red}30` }}>
+        <Card style={{ border: `1px solid ${alpha(T.red, "30")}` }}>
           <CardTitle icon={CheckSquare} right={<span className="text-[11px]" style={{ color: T.textFaint }}>~15 min · repeat every month</span>}>
             Monthly Check — Owners Only
           </CardTitle>

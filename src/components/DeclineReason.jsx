@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { HelpCircle } from "lucide-react";
-import { T } from "../theme.js";
+import { T, alpha } from "../theme.js";
 import { Card, CardTitle } from "./ui.jsx";
 import { REASONS, reasonLabel, suggestReason, declineStats } from "../lib/declineReasons.js";
 
@@ -22,7 +22,7 @@ export function DeclineReasonPicker({ company, onSave, onClose }) {
   };
 
   return (
-    <div className="rounded-lg p-3 flex flex-col gap-2" style={{ background: T.surface, border: `1px solid ${T.amber}55` }}>
+    <div className="rounded-lg p-3 flex flex-col gap-2" style={{ background: T.surface, border: `1px solid ${alpha(T.amber, "55")}` }}>
       <div className="text-xs" style={{ color: T.text }}>
         Why did <span style={{ fontWeight: 600 }}>{company.name}</span> stop? <span style={{ color: T.textFaint }}>This feeds the Why we lose chart on Pipeline.</span>
       </div>
@@ -33,7 +33,7 @@ export function DeclineReasonPicker({ company, onSave, onClose }) {
             <button
               key={r.id} type="button" onClick={() => setReason(r.id)}
               className="text-xs rounded-full px-3 py-1"
-              style={{ border: `1px solid ${on ? T.amber : T.border}`, background: on ? `${T.amber}22` : "transparent", color: on ? T.amber : T.textDim }}
+              style={{ border: `1px solid ${on ? T.amber : T.border}`, background: on ? `${alpha(T.amber, "22")}` : "transparent", color: on ? T.amber : T.textDim }}
             >
               {r.label}{suggestion?.id === r.id && !company.declineReason ? " ✦" : ""}
             </button>

@@ -1,9 +1,9 @@
 import React, { useState } from "react";
 import {
   LayoutDashboard, Building2, BarChart3, Workflow, Users as UsersIcon, LogOut, UploadCloud, Wrench, BookOpen, ShieldAlert, StickyNote, Inbox as InboxIcon,
-  Search, User, Menu, X, ChevronDown, ChevronUp, Plus,
+  Search, User, Menu, X, ChevronDown, ChevronUp, Plus, Sun, Moon,
 } from "lucide-react";
-import { T, ROLE_LABELS } from "../theme.js";
+import { T, ROLE_LABELS, currentTheme, setTheme } from "../theme.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import { searchEntities } from "../lib/search.js";
 
@@ -32,7 +32,7 @@ function SearchBox({ query, setQuery, open, setOpen, results, selectResult }) {
       {open && query.trim().length >= 2 && (
         <div
           className="absolute left-3 right-3 mt-1 rounded-lg overflow-hidden z-10"
-          style={{ background: T.surface2, border: `1px solid ${T.border}`, boxShadow: "0 8px 24px rgba(0,0,0,0.4)" }}
+          style={{ background: T.surface2, border: `1px solid ${T.border}`, boxShadow: `0 8px 24px ${T.shadow}` }}
         >
           {results.length === 0 ? (
             <div className="text-xs px-3 py-2.5" style={{ color: T.textFaint }}>No matches</div>
@@ -119,6 +119,17 @@ function NavList({ items, page, onSelect }) {
   );
 }
 
+// Light / dark switch. The choice is remembered on this device.
+function ThemeToggle() {
+  const [mode, setMode] = useState(currentTheme());
+  const flip = () => { const next = mode === "light" ? "dark" : "light"; setTheme(next); setMode(next); };
+  return (
+    <button onClick={flip} title={mode === "light" ? "Switch to dark mode" : "Switch to light mode"} aria-label={mode === "light" ? "Switch to dark mode" : "Switch to light mode"} style={{ color: T.textFaint }}>
+      {mode === "light" ? <Moon size={15} /> : <Sun size={15} />}
+    </button>
+  );
+}
+
 function ProfileFooter({ profile, showsRegion, signOut }) {
   const initials = profile?.name
     ? profile.name.split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase()
@@ -138,6 +149,7 @@ function ProfileFooter({ profile, showsRegion, signOut }) {
           {showsRegion && profile?.region ? ` · ${profile.region}` : ""} · Lemo
         </div>
       </div>
+      <ThemeToggle />
       <button onClick={signOut} title="Sign out" style={{ color: T.textFaint }}>
         <LogOut size={15} />
       </button>

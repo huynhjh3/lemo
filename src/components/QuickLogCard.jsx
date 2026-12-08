@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { Zap } from "lucide-react";
-import { T } from "../theme.js";
+import { T, alpha } from "../theme.js";
 import { Card, CardTitle } from "./ui.jsx";
 import { parseQuickLog } from "../lib/quickLog.js";
 
@@ -104,7 +104,7 @@ export default function QuickLogCard({ companies, addCommunicationLogEntry, crea
       )}
 
       {draft && (
-        <div className="mt-3 rounded-lg p-3 flex flex-col gap-2.5" style={{ background: T.surface2, border: `1px solid ${T.amber}55` }}>
+        <div className="mt-3 rounded-lg p-3 flex flex-col gap-2.5" style={{ background: T.surface2, border: `1px solid ${alpha(T.amber, "55")}` }}>
           <div className="text-xs" style={{ color: T.amber }}>Here's what I understood — fix anything, then save.</div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <select value={draft.companyId} onChange={set("companyId")} className="text-sm rounded-lg px-3 py-2 outline-none sm:col-span-2" style={{ ...inputStyle, background: T.surface }}>

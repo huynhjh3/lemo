@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { T } from "../theme.js";
+import { T, alpha } from "../theme.js";
 import * as api from "../lib/api/events.js";
 import { slugify } from "../lib/influencerStats.js";
 
@@ -203,7 +203,7 @@ export default function EventsTab() {
       {error && <p className="text-sm" style={{ color: T.red }}>{error}</p>}
 
       {form && (
-        <div className="rounded-lg p-3 flex flex-col gap-3" style={{ background: T.surface, border: `1px solid ${T.amber}55` }}>
+        <div className="rounded-lg p-3 flex flex-col gap-3" style={{ background: T.surface, border: `1px solid ${alpha(T.amber, "55")}` }}>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {field("Event name", inp("name", "Lemo Recharge Night", "text", (v) => (slugTouched ? {} : { slug: slugify(v) })))}
             {field("Page code (used by the website)", (

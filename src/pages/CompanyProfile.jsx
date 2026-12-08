@@ -5,7 +5,7 @@ import {
   ChevronLeft, ChevronRight, ImagePlus, X, Sparkles, AlertOctagon,
 } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
-import { T, STAGE_ORDER, ACTIVITY_ICON, INDUSTRY_OPTIONS } from "../theme.js";
+import { T, STAGE_ORDER, ACTIVITY_ICON, INDUSTRY_OPTIONS, alpha } from "../theme.js";
 import { Card, CardTitle, StatusDot, DeviceStatus, StageBadge, DealTypeBadge } from "../components/ui.jsx";
 import PreInstallChecklist from "../components/PreInstallChecklist.jsx";
 import { DeclineReasonPicker } from "../components/DeclineReason.jsx";
@@ -260,7 +260,7 @@ export default function CompanyProfile({
       {needsAssignmentConfirmation && (
         <div
           className="flex items-center justify-between gap-3 rounded-lg px-4 py-3 mb-4"
-          style={{ background: `${T.amber}14`, border: `1px solid ${T.amber}40` }}
+          style={{ background: `${alpha(T.amber, "14")}`, border: `1px solid ${alpha(T.amber, "40")}` }}
         >
           <div className="text-sm" style={{ color: T.text }}>
             You were just assigned to this company — take a look and fill in anything missing.
@@ -278,7 +278,7 @@ export default function CompanyProfile({
       {canConfirmReview && (
         <div
           className="flex items-center justify-between gap-3 rounded-lg px-4 py-3 mb-4"
-          style={{ background: `${T.amber}14`, border: `1px solid ${T.amber}40` }}
+          style={{ background: `${alpha(T.amber, "14")}`, border: `1px solid ${alpha(T.amber, "40")}` }}
         >
           <div className="text-sm" style={{ color: T.text }}>
             {company.rep} just added this company — review it, then confirm to let them add locations, communications log entries, and tasks (they can already add contacts).
@@ -308,7 +308,7 @@ export default function CompanyProfile({
       {readyForInstall && !outOfRegion && (
         <div
           className="flex items-center justify-between gap-3 rounded-lg px-4 py-3 mb-4 flex-wrap"
-          style={{ background: `${T.teal}14`, border: `1px solid ${T.teal}40` }}
+          style={{ background: `${alpha(T.teal, "14")}`, border: `1px solid ${alpha(T.teal, "40")}` }}
         >
           <div className="text-sm" style={{ color: T.text }}>
             {company.outlets.length === 0 ? (
@@ -840,7 +840,7 @@ function ContactsCard({ company, refEl, createContact, updateContact, deleteCont
                     <div className="flex items-center gap-2 min-w-0">
                       <span className="text-sm font-medium truncate" style={{ color: T.text }}>{p.name}</span>
                       {p.primary && (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded shrink-0" style={{ color: T.amber, background: `${T.amber}14` }}>Primary</span>
+                        <span className="text-[10px] px-1.5 py-0.5 rounded shrink-0" style={{ color: T.amber, background: `${alpha(T.amber, "14")}` }}>Primary</span>
                       )}
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
@@ -1264,7 +1264,7 @@ function UsageCard({ company, updateCompany }) {
         Usage
       </CardTitle>
       {cliffAlert && (
-        <div className="rounded-lg px-3 py-2.5 mb-3" style={{ background: `${T.red}14`, border: `1px solid ${T.red}40` }}>
+        <div className="rounded-lg px-3 py-2.5 mb-3" style={{ background: `${alpha(T.red, "14")}`, border: `1px solid ${alpha(T.red, "40")}` }}>
           <div className="flex items-start gap-2">
             <AlertOctagon size={14} style={{ color: T.red, marginTop: 2, flexShrink: 0 }} />
             <div className="flex-1 min-w-0">
@@ -1360,7 +1360,7 @@ function BusinessCardResult({ result, onSave, onUndo, onDismiss }) {
     setBusy(true); setMsg(null);
     try { await fn(); if (ok) setMsg(ok); } catch (err) { setMsg(err.message || "Something went wrong — try again."); } finally { setBusy(false); }
   };
-  const box = { background: T.surface2, border: `1px solid ${T.amber}55` };
+  const box = { background: T.surface2, border: `1px solid ${alpha(T.amber, "55")}` };
   if (result.kind !== "added") {
     const text = result.kind === "existing" ? `That email is already a contact (${c.name}) — this entry is linked to them.`
       : result.kind === "failed" ? "Couldn't read the card — the reader may not have loaded. The photo is saved; add the contact manually."
@@ -1611,7 +1611,7 @@ function CommunicationsLogCard({ company, refEl, addCommunicationLogEntry, updat
         Communications Log
       </CardTitle>
       {stageNudge && company.stage === "Lead" && (
-        <div className="rounded-lg p-3 mb-4 flex items-center justify-between gap-3 flex-wrap text-xs" style={{ background: T.surface2, border: `1px solid ${T.amber}55`, color: T.textDim }}>
+        <div className="rounded-lg p-3 mb-4 flex items-center justify-between gap-3 flex-wrap text-xs" style={{ background: T.surface2, border: `1px solid ${alpha(T.amber, "55")}`, color: T.textDim }}>
           <span>{company.name} has responded — move it from Lead to Contacted?</span>
           <span className="flex items-center gap-3">
             {nudgeError && <span style={{ color: T.red }}>{nudgeError}</span>}
@@ -1714,7 +1714,7 @@ function CommunicationsLogCard({ company, refEl, addCommunicationLogEntry, updat
                     <div className="flex items-center gap-2 flex-wrap">
                       <span
                         className="text-[11px] px-2 py-0.5 rounded-full font-medium"
-                        style={{ color: T.amber, border: `1px solid ${T.amber}55`, background: `${T.amber}14`, fontFamily: T.fontMono }}
+                        style={{ color: T.amber, border: `1px solid ${alpha(T.amber, "55")}`, background: `${alpha(T.amber, "14")}`, fontFamily: T.fontMono }}
                       >
                         {COMM_TYPE_LABELS[c.type] || c.type}
                       </span>

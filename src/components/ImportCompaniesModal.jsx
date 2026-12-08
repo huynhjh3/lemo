@@ -1,6 +1,6 @@
 import React, { useMemo, useRef, useState } from "react";
 import { UploadCloud, Download } from "lucide-react";
-import { T } from "../theme.js";
+import { T, alpha } from "../theme.js";
 import Modal from "./Modal.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 import { insertCompaniesBulk, insertContactsBulk, updateContact } from "../lib/api/companies.js";
@@ -157,7 +157,7 @@ export default function ImportCompaniesModal({ companies, profiles = [], regionC
           {error && <p className="text-xs" style={{ color: T.red }}>{error}</p>}
 
           {check && check.missing.length > 0 && (
-            <div className="rounded-lg p-3 text-xs flex flex-col gap-1" style={{ background: T.surface2, border: `1px solid ${T.red}66`, color: T.textDim }}>
+            <div className="rounded-lg p-3 text-xs flex flex-col gap-1" style={{ background: T.surface2, border: `1px solid ${alpha(T.red, "66")}`, color: T.textDim }}>
               <span style={{ color: T.red }}>Missing column{check.missing.length > 1 ? "s" : ""}: {check.missing.join(", ")}</span>
               <span>Found: {parsed.headers.filter(Boolean).join(", ") || "no headers"}. Add it in the first row and upload again.</span>
             </div>

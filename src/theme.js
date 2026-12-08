@@ -2,28 +2,50 @@ import {
   PhoneCall, Mail as MailIcon, Users, Wrench, StickyNote, Pencil,
 } from "lucide-react";
 
-// Lemo US Brand Playbook palette (Obsidian / Ember / Charcoal / Warm White / Ash / Iron).
-// `teal` (healthy/positive) and `red` (risk/negative) aren't in the 8-swatch brand palette —
-// the guide covers marketing materials, not a 3-state UI status system — so they're warm,
-// brand-adjacent extensions (muted sage / brick) rather than the cold teal/red used before.
+// Colours are CSS variables (defined for dark and light in src/index.css), so switching theme is
+// instant and every inline style, SVG fill and module-level constant follows it. Dark palette is the
+// Lemo US Brand Playbook (Obsidian / Ember / Charcoal / Warm White / Ash / Iron); `teal` (healthy)
+// and `red` (risk) are warm, brand-adjacent extensions.
 export const T = {
-  bg: "#0C0A09",        // Obsidian
-  surface: "#1C1916",   // Charcoal
-  surface2: "#2E2B28",  // Iron
-  border: "#2E2B28",    // Iron
-  borderSoft: "#241F1C",
-  text: "#F2EDE6",      // Warm White
-  textDim: "#A79E93",
-  textFaint: "#6E655B",
-  amber: "#E85D20",     // Ember — brand accent, CTAs, data callouts
-  teal: "#7C9A6E",       // muted sage — healthy/positive (brand-adjacent extension)
-  red: "#B23B2E",        // muted brick — risk/negative (brand-adjacent extension)
-  blue: "#4A6FA0",        // muted slate — region marker (brand-adjacent extension)
-  yellow: "#B8912E",      // muted gold — region marker (brand-adjacent extension)
+  bg: "var(--c-bg)",
+  surface: "var(--c-surface)",
+  surface2: "var(--c-surface2)",
+  border: "var(--c-border)",
+  borderSoft: "var(--c-border-soft)",
+  text: "var(--c-text)",
+  textDim: "var(--c-text-dim)",
+  textFaint: "var(--c-text-faint)",
+  amber: "var(--c-amber)",    // Ember — brand accent, CTAs, data callouts
+  teal: "var(--c-teal)",      // healthy/positive
+  red: "var(--c-red)",        // risk/negative
+  blue: "var(--c-blue)",      // region marker
+  yellow: "var(--c-yellow)",  // region marker
+  shadow: "var(--c-shadow)",
+  overlay: "var(--c-overlay)",
   fontDisplay: "'Lora', serif",
   fontBody: "'Poppins', sans-serif",
   fontMono: "'IBM Plex Mono', monospace",
 };
+
+// A translucent version of a theme colour. `hex` is the old two-digit alpha suffix ("55", "14"...),
+// kept so existing call sites read the same: `${alpha(T.amber, "55")}`.
+export const alpha = (color, hex) => `color-mix(in srgb, ${color} ${Math.round((parseInt(hex, 16) / 255) * 100)}%, transparent)`;
+
+// ---- Light / dark ------------------------------------------------------------------------------
+// A saved choice wins; otherwise follow the device. Applied before the first paint (see main.jsx).
+const KEY = "lemo-theme";
+export function currentTheme() {
+  try { const v = localStorage.getItem(KEY); if (v === "light" || v === "dark") return v; } catch { /* storage blocked */ }
+  return window.matchMedia?.("(prefers-color-scheme: light)").matches ? "light" : "dark";
+}
+export function applyTheme(mode) {
+  document.documentElement.setAttribute("data-theme", mode);
+}
+export function setTheme(mode) {
+  try { localStorage.setItem(KEY, mode); } catch { /* storage blocked */ }
+  applyTheme(mode);
+}
+export const initTheme = () => applyTheme(currentTheme());
 
 export const STATUS_META = {
   healthy: { color: T.teal, label: "Healthy" },

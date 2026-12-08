@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { T, INDUSTRY_OPTIONS } from "../theme.js";
+import { T, INDUSTRY_OPTIONS, alpha } from "../theme.js";
 import Modal from "./Modal.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 
@@ -95,7 +95,7 @@ export default function NewCompanyModal({ onClose, onCreate, companies = [], onO
           {INDUSTRY_OPTIONS.map((i) => <option key={i} value={i}>{i}</option>)}
         </select>
         {similar.length > 0 && (
-          <div className="rounded-lg p-2.5 text-xs flex flex-col gap-1.5" style={{ background: T.surface2, border: `1px solid ${T.amber}55`, color: T.textDim }}>
+          <div className="rounded-lg p-2.5 text-xs flex flex-col gap-1.5" style={{ background: T.surface2, border: `1px solid ${alpha(T.amber, "55")}`, color: T.textDim }}>
             <span style={{ color: T.amber }}>Already in the CRM — is it one of these?</span>
             {similar.map((c) => (
               <button

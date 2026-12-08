@@ -7,7 +7,7 @@ export default function Modal({ title, onClose, children }) {
   return (
     <div
       className="fixed inset-0 flex items-center justify-center z-50 p-4"
-      style={{ background: "rgba(0,0,0,0.6)" }}
+      style={{ background: T.overlay }}
       onClick={onClose}
     >
       <div onClick={(e) => e.stopPropagation()} className="w-full" style={{ maxWidth: 480 }}>

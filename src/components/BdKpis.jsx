@@ -102,7 +102,7 @@ export default function BdKpis({ companies, profiles = [] }) {
       {open && (
         <div
           className="absolute z-30 mt-2 rounded-xl p-3 flex flex-col gap-3"
-          style={{ background: T.surface, border: `1px solid ${T.border}`, width: "min(360px, 92vw)", left: "50%", transform: "translateX(-50%)", boxShadow: "0 12px 32px rgba(0,0,0,0.45)" }}
+          style={{ background: T.surface, border: `1px solid ${T.border}`, width: "min(360px, 92vw)", left: "50%", transform: "translateX(-50%)", boxShadow: `0 12px 32px ${T.shadow}` }}
         >
           <div className="flex items-center gap-2">
             <select value={view} onChange={(e) => setView(e.target.value)} className="text-sm rounded-lg px-3 py-1.5 outline-none" style={inputStyle} aria-label="View">

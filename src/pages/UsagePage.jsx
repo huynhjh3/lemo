@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { ArrowLeft, MapPin, Sparkles } from "lucide-react";
-import { T } from "../theme.js";
+import { T, alpha } from "../theme.js";
 import {
   fmtCount, groupByRegion, companiesByHistory, usageSummaryStory, projectUsageMonthEnd,
   dealSegmentComparison, corpWellnessStory,
@@ -36,7 +36,7 @@ export default function UsagePage({ companies, regionColors, goToCompany, back }
       {story && (
         <div
           className="rounded-xl p-4 mb-4 flex items-start gap-2.5"
-          style={{ background: T.surface, border: `1px solid ${T.amber}40` }}
+          style={{ background: T.surface, border: `1px solid ${alpha(T.amber, "40")}` }}
         >
           <Sparkles size={15} style={{ color: T.amber, marginTop: 1, flexShrink: 0 }} />
           <p className="text-sm" style={{ color: T.text, lineHeight: 1.5 }}>{story}</p>
@@ -46,7 +46,7 @@ export default function UsagePage({ companies, regionColors, goToCompany, back }
       {(segmentComparison || corpWellness) && (
         <div
           className="rounded-xl p-4 mb-4"
-          style={{ background: T.surface, border: `1px solid ${T.teal}40` }}
+          style={{ background: T.surface, border: `1px solid ${alpha(T.teal, "40")}` }}
         >
           <div className="text-xs font-semibold uppercase tracking-wide mb-2" style={{ color: T.teal, fontFamily: T.fontMono }}>
             Corporate Wellness Focus

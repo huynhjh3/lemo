@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { ClipboardList, ChevronDown, ChevronUp, CheckCircle2, Send, ShieldCheck, Ban } from "lucide-react";
-import { T } from "../theme.js";
+import { T, alpha } from "../theme.js";
 import { useAuth } from "../context/AuthContext.jsx";
 
 const inputStyle = { background: T.bg, border: `1px solid ${T.border}`, color: T.text, fontFamily: T.fontBody };
@@ -449,7 +449,7 @@ export default function PreInstallChecklist({
                     type="button" onClick={markComplete} disabled={completing || missing.length > 0}
                     className="flex items-center gap-1.5 text-xs font-medium rounded-lg px-3 py-1.5"
                     style={{
-                      border: `1px solid ${T.teal}55`, color: T.teal,
+                      border: `1px solid ${alpha(T.teal, "55")}`, color: T.teal,
                       opacity: completing ? 0.7 : missing.length > 0 ? 0.4 : 1,
                       cursor: missing.length > 0 ? "not-allowed" : "pointer",
                     }}

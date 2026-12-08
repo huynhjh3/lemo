@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { StickyNote, Trash2, User, MapPin, Building2, Megaphone, MessageSquare, ChevronDown, ChevronUp, Check } from "lucide-react";
-import { T } from "../theme.js";
+import { T, alpha } from "../theme.js";
 import { Card, CardTitle, Dot } from "../components/ui.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 
@@ -92,7 +92,7 @@ export default function NotesPage({ notes, profiles, companies, createNote, dele
                       <div className="flex items-center gap-2 flex-wrap">
                         <span
                           className="flex items-center gap-1.5 text-[11px] px-2 py-0.5 rounded-full font-medium"
-                          style={{ color: T.amber, border: `1px solid ${T.amber}55`, background: `${T.amber}14`, fontFamily: T.fontMono }}
+                          style={{ color: T.amber, border: `1px solid ${alpha(T.amber, "55")}`, background: `${alpha(T.amber, "14")}`, fontFamily: T.fontMono }}
                         >
                           <meta.icon size={11} /> {meta.label}
                         </span>

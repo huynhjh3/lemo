@@ -2,7 +2,7 @@ import React from "react";
 import {
   BookOpen, Building2, MailCheck, Workflow, ClipboardCheck, CheckCircle2, XCircle, ListChecks, Clock,
 } from "lucide-react";
-import { T } from "../theme.js";
+import { T, alpha } from "../theme.js";
 import { Card, CardTitle } from "../components/ui.jsx";
 
 const STEPS = [
@@ -77,7 +77,7 @@ export default function HowToPage() {
               >
                 <div
                   className="flex items-center justify-center rounded-full shrink-0"
-                  style={{ width: 28, height: 28, background: `${T.amber}14`, border: `1px solid ${T.amber}40`, color: T.amber, fontFamily: T.fontMono, fontSize: 13, fontWeight: 600 }}
+                  style={{ width: 28, height: 28, background: `${alpha(T.amber, "14")}`, border: `1px solid ${alpha(T.amber, "40")}`, color: T.amber, fontFamily: T.fontMono, fontSize: 13, fontWeight: 600 }}
                 >
                   {i + 1}
                 </div>

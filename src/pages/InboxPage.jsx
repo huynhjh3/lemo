@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { T, INDUSTRY_OPTIONS } from "../theme.js";
+import { T, INDUSTRY_OPTIONS, alpha } from "../theme.js";
 import { Card, CardTitle } from "../components/ui.jsx";
 import { Inbox as InboxIcon, Users, Mail, BarChart3, Reply, Send, Megaphone, CalendarDays } from "lucide-react";
 import { similarCompanies } from "../components/NewCompanyModal.jsx";
@@ -95,7 +95,7 @@ function WebLeadsTab({ companies, createCompany, createContact, goToCompany, pro
           </div>
           {l.message && <p className="text-sm" style={{ color: T.textDim, lineHeight: 1.5 }}>{l.message}</p>}
           {adding?.id === l.id && (
-            <div className="rounded-lg p-3 flex flex-col gap-2" style={{ background: T.surface, border: `1px solid ${T.amber}55` }}>
+            <div className="rounded-lg p-3 flex flex-col gap-2" style={{ background: T.surface, border: `1px solid ${alpha(T.amber, "55")}` }}>
               <div className="text-xs" style={{ color: T.amber }}>Create this company as a Lead — check the name (it becomes the company's name in the CRM).</div>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
                 <input value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} placeholder="Company name" className="text-sm rounded-lg px-3 py-2 outline-none" style={inputStyle} />

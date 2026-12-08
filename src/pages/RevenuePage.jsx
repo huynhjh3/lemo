@@ -3,7 +3,7 @@ import { TrendingUp, MapPin, Factory, Sparkles } from "lucide-react";
 import {
   CartesianGrid, XAxis, YAxis, Tooltip, ResponsiveContainer, ComposedChart, Bar, Line, Cell,
 } from "recharts";
-import { T } from "../theme.js";
+import { T, alpha } from "../theme.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import { Card, CardTitle } from "../components/ui.jsx";
 import {
@@ -105,7 +105,7 @@ export default function RevenuePage({ companies, regionColors, goToUsage, goToCo
       </div>
 
       {(story || bestDay) && (
-        <Card className="mb-4" style={{ border: `1px solid ${T.amber}40` }}>
+        <Card className="mb-4" style={{ border: `1px solid ${alpha(T.amber, "40")}` }}>
           {story && (
             <div className="flex items-start gap-2.5">
               <Sparkles size={15} style={{ color: T.amber, marginTop: 1, flexShrink: 0 }} />
